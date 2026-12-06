@@ -280,6 +280,32 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
      if (text.nonEmpty && showOutput) Some(text.toString) else None)
   }
 
+  private lazy val cellSplitter: Option[CellSplitter] =
+    scala.util.Try(new CellSplitter).fold(ex => {
+      logger.warn("Cannot split class definitions out of cells", ex)
+      None
+    }, Some(_))
+
+  /**
+   * Interprets a cell. When the cell defines top-level classes and also runs
+   * other code, the classes are compiled first as a REPL line of their own,
+   * so that Spark can rebuild their instances on executors without running
+   * the rest of the cell there. See [[CellSplitter]]. If the classes do not
+   * compile on their own, the cell is interpreted as written.
+   */
+  protected def interpretCell(code: String): Results.Result =
+    cellSplitter.flatMap(_.split(code)) match {
+      case Some(parts) =>
+        iMain.interpret(parts.definitions) match {
+          case Results.Success => iMain.interpret(parts.rest)
+          case _ =>
+            logger.debug("Class definitions did not compile on their own; interpreting the cell as written")
+            lastResultOut.reset()
+            iMain.interpret(code)
+        }
+      case None => iMain.interpret(code)
+    }
+
   protected def interpretBlock(code: String, silent: Boolean = false):
     (ToreeResults.Result, Either[ExecuteOutput, ExecuteFailure]) = {
 

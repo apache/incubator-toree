@@ -375,10 +375,10 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
       StreamState.withStreams {
         if (silent) {
           iMain.beSilentDuring {
-            iMain.interpret(code)
+            interpretCell(code)
           }
         } else {
-          iMain.interpret(code)
+          interpretCell(code)
         }
       }
     }

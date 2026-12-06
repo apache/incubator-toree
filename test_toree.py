@@ -157,7 +157,30 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         self.assertEqual([m['msg_type'] for m in output_msgs], ['execute_result'])
         self.assertEqual(output_msgs[0]['content']['data']['text/plain'], '42')
 
-    def execute_helper(self, code, timeout=15, silent=False, store_history=True):
+    def test_runs_on_a_standalone_cluster(self):
+        '''Asserts the kernel uses the cluster make system-test starts, so the
+        tests below exercise executors in separate JVMs'''
+        self.flush_channels()
+        reply, output_msgs = self.execute_helper('sc.master')
+        self.assertEqual(reply['content']['status'], 'ok')
+        results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
+        self.assertEqual(results[-1]['content']['data']['text/plain'], 'spark://localhost:7077')
+
+    def test_case_class_dataset_in_one_cell(self):
+        '''Asserts a case class can be used in a Dataset in the cell that defines it.
+        Executors rebuild the class's enclosing REPL line, which must not rerun
+        the cell's Spark code there.'''
+        self.flush_channels()
+        code = textwrap.dedent("""\
+            case class Point(x: Int, y: Int)
+            val points = spark.createDataset((1 to 100).map(i => Point(i, i * 2)))
+            points.map(p => p.x + p.y).reduce(_ + _)""")
+        reply, output_msgs = self.execute_helper(code)
+        self.assertEqual(reply['content']['status'], 'ok', output_msgs)
+        results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
+        self.assertEqual(results[-1]['content']['data']['text/plain'], '15150')
+
+    def execute_helper(self, code, timeout=60, silent=False, store_history=True):
         '''Overrides the jupyter kernel test execute_helper'''
         self.kc.execute(code=code, silent=silent, store_history=store_history)
 

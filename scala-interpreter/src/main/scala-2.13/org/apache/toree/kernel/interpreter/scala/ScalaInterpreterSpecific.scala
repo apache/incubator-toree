@@ -379,10 +379,10 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
       StreamState.withStreams {
         if (silent) {
           iMain.withoutWarnings {
-            iMain.interpret(code)
+            interpretCell(code)
           }
         } else {
-          iMain.interpret(code)
+          interpretCell(code)
         }
       }
     }

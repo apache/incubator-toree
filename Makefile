@@ -232,16 +232,21 @@ $(SYSTEM_TEST_RESOURCES)/TestJar.jar: $(SYSTEM_TEST_ADDJAR_SRC)
 	javac -source 8 -target 8 -Xlint:-options -d $(SYSTEM_TEST_RESOURCES)/classes $<
 	jar cf $@ -C $(SYSTEM_TEST_RESOURCES)/classes .
 
+# The kernel runs against a standalone Spark master and worker rather than
+# local mode, so executors are separate JVMs. Only then must classes defined in
+# cells be shipped to and rebuilt on executors, which local mode never tests.
 system-test: pip-release .toree-dev-image $(SYSTEM_TEST_RESOURCES)/TestJar.jar
 	@echo '-- Running jupyter kernel tests'
 	@docker run -t --rm \
-		--name jupyter_kernel_tests \
 		-v `pwd`/dist/toree-pip:/srv/toree-pip \
 		-v `pwd`/test_toree.py:/srv/test_toree.py \
 		-v `pwd`/$(SYSTEM_TEST_RESOURCES):/srv/system-test-resources \
 		--user=root \
 		$(TOREE_DEV_IMAGE) \
 		bash -c "(cd /srv/system-test-resources && python -m http.server 8000 &) && \
+		/usr/local/spark/sbin/start-master.sh --host localhost --port 7077 && \
+		SPARK_WORKER_CORES=2 SPARK_WORKER_MEMORY=1g /usr/local/spark/sbin/start-worker.sh spark://localhost:7077 && \
+		export SPARK_OPTS=\"\$$SPARK_OPTS --master spark://localhost:7077 --total-executor-cores 2 --executor-memory 512m\" && \
 		rm -rf /usr/local/share/jupyter/kernels/apache_toree_scala/ && \
 		rm -rf /usr/local/share/jupyter/kernels/toree/ && \
 		pip install /srv/toree-pip/toree*.tar.gz && jupyter toree install --interpreters=Scala && \
