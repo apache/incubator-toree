@@ -77,9 +77,8 @@ what makes the audit below tractable.
 
 Most of what ships is never named in the build. Of the artifacts in the
 assembly jar, roughly three quarters arrive transitively — nobody adds
-`shapeless`, `jansi`, `spring-jcl` or the five `asm` jars to
-`libraryDependencies`; they come in behind `coursier`, `classutil` and
-`play-json`. A dependency bump therefore changes the bundled set in ways the
+`shapeless`, `jansi` or `spring-jcl` to `libraryDependencies`; they come in
+behind `coursier`, `spring-core` and `play-json`. A dependency bump therefore changes the bundled set in ways the
 diff does not show.
 
 The history bears this out: of the commits that changed
@@ -293,8 +292,6 @@ for instance, has `COPYING` and no `LICENSE`.
 Two links are deliberately left on `master` because upstream offers no usable
 tag. Do not "fix" them without checking:
 
-- `bmc/classutil` — no `release-1.5.1` tag exists; upstream tags stop at
-  `release-1.5.0` although 1.5.1 was published to Maven Central.
 - `jupyter/jvm-repr` — the `0.1.0` tag predates the addition of the `LICENSE`
   file, so a pinned link would 404.
 - `com-lihaoyi/fastparse` — the `2.3.0` tag carries no `LICENSE` at the root;
@@ -314,10 +311,8 @@ To find which artifacts require this, inspect each bundled jar for
 and prefer the jar's copy over the upstream repository's when they differ —
 the jar is what ships.
 
-Copying by hand has corrupted these files before: `licenses/LICENSE-clapper.txt`
-still contains a line wrap that split "You" across two lines, introduced when
-the text was replaced by hand after classutil relicensed from BSD-3 to
-Apache-2.0. Extract with `unzip -p` or `curl`, and diff the result against
+Copying by hand has corrupted these files before: a license text replaced by
+hand once carried a line wrap that split "You" across two lines. Extract with `unzip -p` or `curl`, and diff the result against
 what you commit.
 
 Identical and overlapping notices are deduplicated rather than repeated: the

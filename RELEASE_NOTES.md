@@ -25,6 +25,7 @@
 * Remove support to Scala 2.11
 * Upgrade to Apache Spark 3.5.10 (3.5.x LTS)
 * Support running on Java 17
+* Find built-in magics and plugins with ASM instead of classutil, which failed on Java 17
 * Added support to Jupyter Spark monitor
 * Downgrade Guava to 14.0.1 to align with Spark
 * Migrated to use Apache Pekko instead of Akka

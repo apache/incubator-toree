@@ -13,8 +13,6 @@ Apache License 2.0
    com.google.guava:guava:14.0.1 -> https://github.com/google/guava/blob/v14.0.1/COPYING
    org.apache.pekko:pekko-actor_2.12:1.1.5 -> https://github.com/apache/pekko/blob/v1.1.5/legal/pekko-actor-jar-license.txt
    org.apache.pekko:pekko-slf4j_2.12:1.1.5 -> https://github.com/apache/pekko/blob/v1.1.5/legal/StandardLicense.txt
-   org.clapper:classutil_2.12:1.5.1 -> https://github.com/bmc/classutil/blob/master/LICENSE.md and licenses/LICENSE-clapper.txt
-   org.clapper:grizzled-scala_2.12:4.9.3 -> https://github.com/bmc/grizzled-scala/blob/release-4.9.3/LICENSE.md and licenses/LICENSE-clapper.txt
    com.fasterxml.jackson.core:jackson-core:2.15.2 -> https://github.com/FasterXML/jackson-core/blob/2.x/LICENSE
    com.fasterxml.jackson.core:jackson-databind:2.15.2 -> https://github.com/FasterXML/jackson-databind/blob/2.x/LICENSE
    com.fasterxml.jackson.core:jackson-annotations:2.15.2 -> https://github.com/FasterXML/jackson-annotations/blob/2.x/LICENSE
@@ -52,10 +50,6 @@ BSD-like
    io.argonaut:argonaut_2.12:6.2.4 (BSD-3-Clause) -> https://github.com/argonaut-io/argonaut/blob/v6.2.4/LICENCE and licenses/LICENSE-argonaut.txt
    com.github.alexarchambault:argonaut-shapeless_6.2_2.12:1.2.0-M12 (BSD-3-Clause) -> https://github.com/alexarchambault/argonaut-shapeless/blob/v1.2.0-M12/LICENSE and licenses/LICENSE-argonaut-shapeless.txt
    eu.neilalexander:jnacl:1.0.0 (BSD-2-Clause) -> https://github.com/neilalexander/jnacl/blob/v1.0/LICENSE and licenses/LICENSE-jnacl.txt
-   org.ow2.asm:asm-analysis:9.9 -> https://gitlab.ow2.org/asm/asm/-/blob/ASM_9_9/LICENSE.txt and licenses/LICENSE-asm.txt
-   org.ow2.asm:asm-commons:9.9 -> https://gitlab.ow2.org/asm/asm/-/blob/ASM_9_9/LICENSE.txt and licenses/LICENSE-asm.txt
-   org.ow2.asm:asm-tree:9.9 -> https://gitlab.ow2.org/asm/asm/-/blob/ASM_9_9/LICENSE.txt and licenses/LICENSE-asm.txt
-   org.ow2.asm:asm-util:9.9 -> https://gitlab.ow2.org/asm/asm/-/blob/ASM_9_9/LICENSE.txt and licenses/LICENSE-asm.txt
    org.ow2.asm:asm:9.9 -> https://gitlab.ow2.org/asm/asm/-/blob/ASM_9_9/LICENSE.txt and licenses/LICENSE-asm.txt
    com.github.jupyter:jvm-repr:0.1.0 -> https://github.com/jupyter/jvm-repr/blob/master/LICENSE
 

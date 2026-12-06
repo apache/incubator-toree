@@ -18,17 +18,15 @@ package test.utils
 
 import java.io.File
 
-import org.clapper.classutil.Modifier.Modifier
-import org.clapper.classutil._
+import org.apache.toree.plugins.ClassInfo
 
-case class TestClassInfo(
-  superClassName: String = "",
-  interfaces: List[String] = Nil,
-  location: File = null,
-  methods: Set[MethodInfo] = Set(),
-  fields: Set[FieldInfo] = Set(),
-  signature: String = "",
-  modifiers: Set[Modifier] = Set(),
-  name: String = "",
-  annotations: Set[AnnotationInfo] = Set()
-) extends ClassInfo
+/** Builds class information for tests, defaulting every unspecified field. */
+object TestClassInfo {
+  def apply(
+    name: String = "",
+    superClassName: String = "",
+    interfaces: Seq[String] = Nil,
+    isConcrete: Boolean = true,
+    location: File = null
+  ): ClassInfo = ClassInfo(name, superClassName, interfaces, isConcrete, location)
+}

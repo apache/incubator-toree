@@ -329,7 +329,6 @@ enablePlugins(ScalaUnidocPlugin)
 libraryDependencies ++= Dependencies.sparkAll.value
 
 assembly / assemblyShadeRules := Seq(
-  ShadeRule.rename("org.clapper.classutil.**" -> "shadeclapper.@0").inAll,
   ShadeRule.rename("org.objectweb.asm.**" -> "shadeasm.@0").inAll
 )
 

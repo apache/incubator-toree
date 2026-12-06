@@ -17,31 +17,24 @@
 package org.apache.toree.plugins
 
 import java.io.File
-import scala.collection.immutable
 
-import org.clapper.classutil.{ClassFinder, Modifier}
-import org.scalatestplus.mockito.MockitoSugar
 import org.scalatest.OneInstancePerTest
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
-
-import org.mockito.Mockito._
 import test.utils.TestClassInfo
 
 
 class PluginSearcherSpec extends AnyFunSpec with Matchers
-  with OneInstancePerTest with MockitoSugar with ClassFinderHelper
+  with OneInstancePerTest
 {
-  private val mockClassFinder = mock[ClassFinder]
   private val pluginSearcher = new PluginSearcher {
-    override protected def newClassFinder(): ClassFinder = mockClassFinder
-    override protected def newClassFinder(paths: Seq[File]): ClassFinder =
-      mockClassFinder
+    override protected def loadClasses(paths: Seq[File]): Seq[ClassInfo] =
+      classInfos
   }
 
   private val pluginClassInfo = TestClassInfo(
     name = classOf[Plugin].getName,
-    modifiers = Set(Modifier.Interface)
+    isConcrete = false
   )
   private val directPluginClassInfo = TestClassInfo(
     name = "direct.plugin",
@@ -61,11 +54,11 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
   )
   private val traitPluginClassInfo = TestClassInfo(
     name = "trait.plugin",
-    modifiers = Set(Modifier.Interface)
+    isConcrete = false
   )
   private val abstractClassPluginClassInfo = TestClassInfo(
     name = "abstract.plugin",
-    modifiers = Set(Modifier.Abstract)
+    isConcrete = false
   )
   private val classInfos = Seq(
     pluginClassInfo,
@@ -79,8 +72,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
       it("should find any plugins directly extending the Plugin class") {
         val expected = directPluginClassInfo.name
 
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
-
         val actual = pluginSearcher.internal.map(_.name)
 
         actual should contain (expected)
@@ -88,8 +79,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
 
       it("should find any plugins directly extending the Plugin trait") {
         val expected = directAsInterfacePluginClassInfo.name
-
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
 
         val actual = pluginSearcher.internal.map(_.name)
 
@@ -99,8 +88,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
       it("should find any plugins indirectly extending the Plugin class") {
         val expected = indirectPluginClassInfo.name
 
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
-
         val actual = pluginSearcher.internal.map(_.name)
 
         actual should contain (expected)
@@ -108,8 +95,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
 
       it("should find any plugins indirectly extending the Plugin trait") {
         val expected = indirectAsInterfacePluginClassInfo.name
-
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
 
         val actual = pluginSearcher.internal.map(_.name)
 
@@ -121,8 +106,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
           abstractClassPluginClassInfo.name,
           traitPluginClassInfo.name
         )
-
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
 
         val actual = pluginSearcher.internal.map(_.name)
 
@@ -134,8 +117,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
       it("should find any plugins directly extending the Plugin class") {
         val expected = directPluginClassInfo.name
 
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
-
         val actual = pluginSearcher.search().map(_.name).toSeq
 
         actual should contain (expected)
@@ -143,8 +124,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
 
       it("should find any plugins directly extending the Plugin trait") {
         val expected = directAsInterfacePluginClassInfo.name
-
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
 
         val actual = pluginSearcher.search().map(_.name).toSeq
 
@@ -154,8 +133,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
       it("should find any plugins indirectly extending the Plugin class") {
         val expected = indirectPluginClassInfo.name
 
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
-
         val actual = pluginSearcher.search().map(_.name).toSeq
 
         actual should contain (expected)
@@ -163,8 +140,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
 
       it("should find any plugins indirectly extending the Plugin trait") {
         val expected = indirectAsInterfacePluginClassInfo.name
-
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
 
         val actual = pluginSearcher.search().map(_.name).toSeq
 
@@ -176,8 +151,6 @@ class PluginSearcherSpec extends AnyFunSpec with Matchers
           abstractClassPluginClassInfo.name,
           traitPluginClassInfo.name
         )
-
-        doReturn(wrappedGetClassesReturnVal(classInfos), Nil: _*).when(mockClassFinder).getClasses()
 
         val actual = pluginSearcher.search().map(_.name).toSeq
 
