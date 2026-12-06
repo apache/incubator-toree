@@ -37,13 +37,13 @@ class ExecuteRequestTaskActor(interpreter: Interpreter) extends Actor with LogLi
 
   override def receive: Receive = {
     case (executeRequest: ExecuteRequest, parentMessage: KernelMessage,
-      outputStream: OutputStream) =>
+      outputStream: OutputStream, errorStream: OutputStream) =>
       // If the cell is not empty, then interpret.
       if(executeRequest.code.trim != "") {
         //interpreter.updatePrintStreams(System.in, outputStream, outputStream)
         val newInputStream = System.in
         val newOutputStream = buildOutputStream(outputStream, System.out)
-        val newErrorStream = buildOutputStream(outputStream, System.err)
+        val newErrorStream = buildOutputStream(errorStream, System.err)
 
         // Update our global streams to be used by future output
         // NOTE: This is not async-safe! This is expected to be broken when

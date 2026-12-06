@@ -87,7 +87,7 @@ case class ExecuteRequestRelay(
 
   override def receive: Receive = {
     case (executeRequest: ExecuteRequest, parentMessage: KernelMessage,
-      outputStream: OutputStream) =>
+      outputStream: OutputStream, errorStream: OutputStream) =>
       val interpreterActor = actorLoader.load(SystemActorType.Interpreter)
 
       // Store our old sender so we don't lose it in the callback
@@ -106,7 +106,7 @@ case class ExecuteRequestRelay(
       (magicParser.parse(executeRequest.code) match {
         case Left(code) =>
           val parsedRequest =
-            (executeRequest.copy(code = code), parentMessage, outputStream)
+            (executeRequest.copy(code = code), parentMessage, outputStream, errorStream)
           val interpreterFuture = (interpreterActor ? parsedRequest)
             .mapTo[Either[ExecuteOutput, ExecuteFailure]]
           packageFutureResponse(interpreterFuture)
