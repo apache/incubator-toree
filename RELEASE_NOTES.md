@@ -27,6 +27,7 @@
 * Support running on Java 17
 * Find built-in magics and plugins with ASM instead of classutil, which failed on Java 17
 * Send output written to System.err to the notebook as stderr instead of stdout
+* Stop a failed cell from adding `lastException = null` and a `null` result to the next cell
 * Added support to Jupyter Spark monitor
 * Downgrade Guava to 14.0.1 to align with Spark
 * Migrated to use Apache Pekko instead of Akka

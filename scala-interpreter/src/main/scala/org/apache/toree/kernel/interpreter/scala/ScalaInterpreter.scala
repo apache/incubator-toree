@@ -331,6 +331,10 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
          val (obj, defStr, text) = prepareResult(lastOutput)
          defStr.foreach(kernel.display.content(MIMEType.PlainText, _))
          val output = interpretConstructExecuteError(text.get)
+         // Building the error re-binds lastException through the REPL, which
+         // echoes the binding into lastResultOut. Drop that echo so the next
+         // cell does not report it as its own output.
+         lastResultOut.reset()
          (ToreeResults.Error, Right(output))
 
        case ToreeResults.Aborted =>
