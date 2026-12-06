@@ -22,7 +22,7 @@ import sbtassembly.AssemblyOption
 // APACHE_SPARK_VERSION in the Makefile): scala-compiler and scala-library are
 // provided by Spark at runtime, not bundled in the assembly, so compiling with
 // a different patch release breaks the interpreter at runtime.
-lazy val scala212 = "2.12.17"
+lazy val scala212 = "2.12.18"
 lazy val scala213 = "2.13.8"
 lazy val defaultScalaVersion = sys.env.get("SCALA_VERSION") match {
   case Some("2.13") => scala213
@@ -38,7 +38,7 @@ ThisBuild / crossScalaVersions := Seq(scala212, scala213)
 ThisBuild / scalaVersion := defaultScalaVersion
 ThisBuild / Dependencies.sparkVersion := {
   val envVar = "APACHE_SPARK_VERSION"
-  val defaultVersion = "3.5.9"
+  val defaultVersion = "3.5.10"
 
   Properties.envOrNone(envVar) match {
     case None =>
