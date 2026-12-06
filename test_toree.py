@@ -15,9 +15,11 @@
 # limitations under the License
 #
 
-import unittest
-import jupyter_kernel_test
+import sys
 import textwrap
+import unittest
+
+import jupyter_kernel_test
 
 
 class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
@@ -33,6 +35,32 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
 
     # Code in the kernel's language to write "hello, world" to stdout
     code_hello_world = "println(\"hello, world\")"
+
+    # Code that writes to stderr
+    code_stderr = "System.err.println(\"oops\")"
+
+    # Code that fails at runtime
+    code_generate_error = "throw new RuntimeException(\"boom\")"
+
+    # Samples whose execute_result jupyter_kernel_test checks
+    code_execute_result = [
+        {'code': '6*7', 'result': '42'},
+    ]
+
+    # Samples that publish display_data through the kernel API
+    code_display_data = [
+        {'code': 'kernel.display.html("<b>hi</b>")', 'mime': 'text/html'},
+    ]
+
+    # Code that clears the cell output
+    code_clear_output = "kernel.display.clear()"
+
+    # Toree has no handler for inspect_request or history_request, and its
+    # execute replies carry no pager payloads, so jupyter_kernel_test's tests
+    # for those features cannot pass. Remove them rather than skip them.
+    test_inspect = None
+    test_history = None
+    test_pager = None
 
     test_statements_execute_result = [
         {'code': '6*7', 'result': '42'},
@@ -53,17 +81,18 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         {'code': '%showtypes off\n1', 'result': '1'}
     ]
 
-    complete_samples = [
+    # Like IPython's console, Toree treats a multi-line block as complete only
+    # once it ends with a blank line.
+    complete_code_samples = [
         "6 * 7",
         "case class Foo(bar: Int)",
-        """def f(x: Int) = {
-               x + 8
-           }""",
+        "def f(x: Int) = {\n    x + 8\n}\n",
     ]
 
-    incomplete_samples = [
+    incomplete_code_samples = [
          "case class Foo(bar: ",
-         "6 * ",
+         "List(1, 2",
+         "def f(x: Int) = {\n    x + 8\n}",
     ]
 
     invalid_code_samples = [
@@ -72,8 +101,9 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
     ]
 
     test_statements_stdout = [
-        {'code': '%AddJar http://home.apache.org/~lresende/toree/TestJar.jar'},
-        {'code': 'import com.ibm.testjar.TestClass\nprintln(new TestClass().sayHello("Person"))', 'result': 'Hello, Person\n'}
+        # make system-test builds this jar and serves it on port 8000
+        {'code': '%AddJar http://localhost:8000/TestJar.jar'},
+        {'code': 'import org.apache.toree.systemtest.TestClass\nprintln(new TestClass().sayHello("Person"))', 'result': 'Hello, Person\n'}
     ]
 
     completion_samples = [
@@ -89,9 +119,6 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         },
     ]
 
-    @unittest.skip("AddJar fixture http://home.apache.org/~lresende/toree/TestJar.jar "
-                   "returns 404; re-enable once the jar is served from a location the "
-                   "project controls")
     def test_scala_stdout(self):
         '''Asserts test_statements execute correctly meaning the last message is the expected result'''
         for sample in self.test_statements_stdout:
@@ -119,6 +146,17 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
                 self.assertIn('text/plain', output_msgs[-1]['content']['data'])
                 self.assertEqual(output_msgs[-1]['content']['data']['text/plain'], sample['result'])
 
+    def test_cell_after_error_reports_only_its_own_output(self):
+        '''Asserts a failed cell leaves nothing behind in the next cell's output'''
+        self.flush_channels()
+        reply, _ = self.execute_helper('throw new RuntimeException("boom")')
+        self.assertEqual(reply['content']['status'], 'error')
+
+        reply, output_msgs = self.execute_helper('6*7')
+        self.assertEqual(reply['content']['status'], 'ok')
+        self.assertEqual([m['msg_type'] for m in output_msgs], ['execute_result'])
+        self.assertEqual(output_msgs[0]['content']['data']['text/plain'], '42')
+
     def execute_helper(self, code, timeout=15, silent=False, store_history=True):
         '''Overrides the jupyter kernel test execute_helper'''
         self.kc.execute(code=code, silent=silent, store_history=store_history)
@@ -141,4 +179,9 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         return reply, output_msgs
 
 if __name__ == '__main__':
-    unittest.main()
+    result = unittest.main(exit=False, verbosity=2).result
+    # A skipped test checks nothing, so treat it as a failure.
+    if result.skipped:
+        print(f"{len(result.skipped)} test(s) skipped; fix or remove them", file=sys.stderr)
+        sys.exit(1)
+    sys.exit(0 if result.wasSuccessful() else 1)

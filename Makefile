@@ -221,20 +221,31 @@ jupyter: .toree-dev-image pip-release
 ################################################################################
 # System Tests Using Jupyter Kernel Test (https://github.com/jupyter/jupyter_kernel_test)
 ################################################################################
-system-test: pip-release .toree-dev-image
+SYSTEM_TEST_RESOURCES:=target/system-test-resources
+SYSTEM_TEST_ADDJAR_SRC:=etc/system-test/addjar/org/apache/toree/systemtest/TestClass.java
+
+# Jar the system test loads with %AddJar, built from source because ASF source
+# releases must not contain binaries. Java 8 bytecode loads on every supported JDK.
+$(SYSTEM_TEST_RESOURCES)/TestJar.jar: $(SYSTEM_TEST_ADDJAR_SRC)
+	@rm -rf $(SYSTEM_TEST_RESOURCES)/classes
+	@mkdir -p $(SYSTEM_TEST_RESOURCES)/classes
+	javac -source 8 -target 8 -Xlint:-options -d $(SYSTEM_TEST_RESOURCES)/classes $<
+	jar cf $@ -C $(SYSTEM_TEST_RESOURCES)/classes .
+
+system-test: pip-release .toree-dev-image $(SYSTEM_TEST_RESOURCES)/TestJar.jar
 	@echo '-- Running jupyter kernel tests'
 	@docker run -t --rm \
 		--name jupyter_kernel_tests \
 		-v `pwd`/dist/toree-pip:/srv/toree-pip \
 		-v `pwd`/test_toree.py:/srv/test_toree.py \
-		-v `pwd`/scala-interpreter/src/test/resources:/srv/system-test-resources \
+		-v `pwd`/$(SYSTEM_TEST_RESOURCES):/srv/system-test-resources \
 		--user=root \
 		$(TOREE_DEV_IMAGE) \
 		bash -c "(cd /srv/system-test-resources && python -m http.server 8000 &) && \
 		rm -rf /usr/local/share/jupyter/kernels/apache_toree_scala/ && \
 		rm -rf /usr/local/share/jupyter/kernels/toree/ && \
 		pip install /srv/toree-pip/toree*.tar.gz && jupyter toree install --interpreters=Scala && \
-		pip install nose jupyter_kernel_test && python /srv/test_toree.py"
+		pip install jupyter_kernel_test==0.7.0 && python /srv/test_toree.py"
 
 ################################################################################
 # Jars
