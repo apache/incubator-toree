@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: [ '8', '11' ]
+        java: [ '8', '11', '17' ]
         scala: [ '2.12', '2.13' ]
     env:
       # define Java options for both official sbt and sbt-extras
@@ -66,7 +66,7 @@ jobs:
         make SCALA_VERSION=${{ matrix.scala }} test
     - name: Run system tests
       run: |
-        make SCALA_VERSION=${{ matrix.scala }} system-test
+        make SCALA_VERSION=${{ matrix.scala }} JAVA_VERSION=${{ matrix.java }} system-test
     - name: Run license audit
       run: |
         make SCALA_VERSION=${{ matrix.scala }} audit-licenses

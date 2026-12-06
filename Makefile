@@ -32,6 +32,8 @@ endif
 
 APACHE_SPARK_VERSION?=3.5.10
 SCALA_VERSION?=2.12
+# Java version the system-test image runs the kernel on
+JAVA_VERSION?=17
 IMAGE?=jupyter/all-spark-notebook:latest
 EXAMPLE_IMAGE?=apache/toree-examples
 TOREE_DEV_IMAGE?=apache/toree-dev
@@ -87,6 +89,7 @@ clean: clean-dist
 	@docker build -t $(TOREE_DEV_IMAGE) -f Dockerfile.toree-dev \
 		--build-arg APACHE_SPARK_VERSION=$(APACHE_SPARK_VERSION) \
 		--build-arg SCALA_VERSION=$(SCALA_VERSION) \
+		--build-arg JAVA_VERSION=$(JAVA_VERSION) \
 		.
 	touch $@
 

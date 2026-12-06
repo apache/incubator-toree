@@ -26,16 +26,20 @@ USER root
 ARG APACHE_SPARK_VERSION=3.5.10
 ARG SCALA_VERSION=2.12
 
-RUN JAVA_8=`update-alternatives --list java | grep java-1.8.0-openjdk` || echo $JAVA_8 && \
-    if [ "x$JAVA_8" = "x" ]; then \
-        apt-get -y update ; \
-        apt-get install -y --no-install-recommends openjdk-8-jdk ca-certificates-java ; \
-        apt-get clean ; \
-        rm -rf /var/lib/apt/lists/* ; \
-        update-ca-certificates -f ; \
-        JAVA_8=`update-java-alternatives --list | grep java-1.8.0-openjdk | awk '{print $NF}'` ; \
-        update-java-alternatives --set $JAVA_8 ; \
-    fi
+# Java runtime the kernel runs on. Spark 3.5 supports Java 8, 11 and 17.
+ARG JAVA_VERSION=17
+
+RUN JAVA_BIN=`update-alternatives --list java | grep "java-${JAVA_VERSION}-openjdk"` ; \
+    if [ "x$JAVA_BIN" = "x" ]; then \
+        apt-get -y update && \
+        apt-get install -y --no-install-recommends openjdk-${JAVA_VERSION}-jdk-headless ca-certificates-java && \
+        apt-get clean && \
+        rm -rf /var/lib/apt/lists/* && \
+        update-ca-certificates -f && \
+        JAVA_BIN=`update-alternatives --list java | grep "java-${JAVA_VERSION}-openjdk"` ; \
+    fi && \
+    update-alternatives --set java "$JAVA_BIN" && \
+    java -version
 
 # Installing Spark3
 RUN if [ "$SCALA_VERSION" = "2.13" ]; then APACHE_SPARK_CUSTOM_NAME=hadoop3-scala2.13; else APACHE_SPARK_CUSTOM_NAME=hadoop3; fi && \
