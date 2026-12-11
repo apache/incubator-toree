@@ -197,11 +197,11 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         },
         {
             'code': textwrap.dedent("""\
-                object Rev { implicit val ord: Ordering[Int] = Ordering.Int.reverse }
+                object Rev { implicit val ord: Ordering[String] = Ordering.String.reverse }
                 import Rev.ord
-                case class Sorted(xs: List[Int]) { def ordered = xs.sorted }
-                Sorted(List(1, 3, 2)).ordered"""),
-            'result': 'List(3, 2, 1)'
+                case class Sorted(xs: List[String]) { def ordered = xs.sorted }
+                Sorted(List("a", "c", "b")).ordered"""),
+            'result': 'List(c, b, a)'
         },
         {
             'code': textwrap.dedent("""\

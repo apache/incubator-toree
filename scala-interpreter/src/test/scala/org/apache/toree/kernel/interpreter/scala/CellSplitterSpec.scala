@@ -138,7 +138,7 @@ class CellSplitterSpec extends AnyFunSpec with Matchers {
         val parts = splitter.split("case class C(x: Int); C(1).x").get
 
         parts.definitions should be ("case class C(x: Int)")
-        parts.rest should be ("; C(1).x")
+        parts.rest should be (" C(1).x")
       }
 
       it("should not split when a class uses a value the cell defines") {

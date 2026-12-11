@@ -109,10 +109,15 @@ class CellSplitter {
         .mkString("\n")
 
       // Preserve newlines where classes were stripped so compiler error line
-      // numbers still line up with the original cell.
+      // numbers still line up with the original cell. A `;` that ended the
+      // class goes too: the REPL rejects a line that starts with one.
       val rest = classes.sortBy(start).foldRight(code) { (t, text) =>
-        val removed = text.substring(start(t), t.pos.end)
-        text.substring(0, start(t)) + removed.filter(_ == '\n') + text.substring(t.pos.end)
+        val end = {
+          val next = text.indexWhere(c => c != ' ' && c != '\t', t.pos.end)
+          if (next >= 0 && text.charAt(next) == ';') next + 1 else t.pos.end
+        }
+        val removed = text.substring(start(t), end)
+        text.substring(0, start(t)) + removed.filter(_ == '\n') + text.substring(end)
       }
 
       Some(CellSplitter.Parts(definitions, rest))
