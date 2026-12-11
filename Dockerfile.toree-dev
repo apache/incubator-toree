@@ -29,17 +29,23 @@ ARG SCALA_VERSION=2.12
 # JDK version for the kernel (Spark 3.5 supports 8, 11, and 17)
 ARG JAVA_VERSION=17
 
-RUN JAVA_BIN=`update-alternatives --list java | grep "java-${JAVA_VERSION}-openjdk"` ; \
-    if [ "x$JAVA_BIN" = "x" ]; then \
+# update-java-alternatives switches javac, jstack and the other JDK tools along
+# with java when they are installed. In this base image, which ships only a
+# Java 17 runtime, both --list and --set exit non-zero even when they work
+# (--set reports each listed tool that is missing), so ignore their exit
+# status and check the java that ends up selected instead.
+RUN JDK_NAME=`{ update-java-alternatives --list || true ; } | awk '{print $1}' | grep "^java-1\.${JAVA_VERSION}\.0-openjdk"` ; \
+    if [ "x$JDK_NAME" = "x" ]; then \
         apt-get -y update && \
         apt-get install -y --no-install-recommends openjdk-${JAVA_VERSION}-jdk-headless ca-certificates-java && \
         apt-get clean && \
         rm -rf /var/lib/apt/lists/* && \
         update-ca-certificates -f && \
-        JAVA_BIN=`update-alternatives --list java | grep "java-${JAVA_VERSION}-openjdk"` ; \
+        JDK_NAME=`{ update-java-alternatives --list || true ; } | awk '{print $1}' | grep "^java-1\.${JAVA_VERSION}\.0-openjdk"` ; \
     fi && \
-    update-alternatives --set java "$JAVA_BIN" && \
-    java -version
+    { update-java-alternatives --set "$JDK_NAME" || true ; } && \
+    if [ "$JAVA_VERSION" = "8" ]; then WANT='version "1.8'; else WANT="version \"${JAVA_VERSION}"; fi && \
+    java -version 2>&1 | tee /dev/stderr | grep -q "$WANT"
 
 # Installing Spark3
 RUN if [ "$SCALA_VERSION" = "2.13" ]; then APACHE_SPARK_CUSTOM_NAME=hadoop3-scala2.13; else APACHE_SPARK_CUSTOM_NAME=hadoop3; fi && \

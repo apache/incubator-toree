@@ -15,6 +15,7 @@
 # limitations under the License
 #
 
+import os
 import sys
 import textwrap
 import unittest
@@ -157,6 +158,17 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         self.assertEqual(reply['content']['status'], 'ok')
         results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
         self.assertEqual(results[-1]['content']['data']['text/plain'], 'spark://localhost:7077')
+
+    def test_runs_on_the_expected_java(self):
+        '''Asserts the kernel JVM is the Java version make system-test built the image for'''
+        expected = os.environ['EXPECTED_JAVA_VERSION']
+        # Java 8 reports its specification version as 1.8
+        expected = '1.8' if expected == '8' else expected
+        self.flush_channels()
+        reply, output_msgs = self.execute_helper('System.getProperty("java.specification.version")')
+        self.assertEqual(reply['content']['status'], 'ok')
+        results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
+        self.assertEqual(results[-1]['content']['data']['text/plain'], expected)
 
     def test_case_class_dataset_in_one_cell(self):
         '''Asserts a case class can be defined and used in a Dataset in the same cell
