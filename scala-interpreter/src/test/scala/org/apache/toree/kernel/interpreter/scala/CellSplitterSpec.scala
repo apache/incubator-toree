@@ -88,16 +88,16 @@ class CellSplitterSpec extends AnyFunSpec with Matchers {
         val code =
           """import java.time.LocalDate
             |val ses = spark
-            |import ses.implicits._
+            |import ses.sparkContext
             |case class Event(day: LocalDate)
-            |val events = Seq(Event(LocalDate.now)).toDS()""".stripMargin
+            |val events = sparkContext.parallelize(Seq(Event(LocalDate.now)))""".stripMargin
 
         val parts = splitter.split(code).get
 
         parts.definitions should be (
           "import java.time.LocalDate\ncase class Event(day: LocalDate)")
         parts.rest should include ("import java.time.LocalDate")
-        parts.rest should include ("import ses.implicits._")
+        parts.rest should include ("import ses.sparkContext")
       }
 
       it("should not split when a class uses a value the cell defines") {
@@ -124,6 +124,52 @@ class CellSplitterSpec extends AnyFunSpec with Matchers {
             |case class Sale(qty: Int) { def capped = math.min(qty, Max) }""".stripMargin
 
         splitter.split(code) should be (None)
+      }
+
+      it("should not split when the rest of the cell defines an implicit") {
+        // Box.ordered would pick up the reverse ordering without naming it
+        val code =
+          """implicit val order: Ordering[Int] = Ordering.Int.reverse
+            |case class Box(xs: List[Int]) { def ordered = xs.sorted }
+            |Box(List(1, 3, 2)).ordered""".stripMargin
+
+        splitter.split(code) should be (None)
+      }
+
+      it("should not split when the cell has a wildcard import from its own value") {
+        val code =
+          """object Config { val x = 2 }
+            |import Config._
+            |case class Item(v: Int = x)
+            |val item = Item()""".stripMargin
+
+        splitter.split(code) should be (None)
+      }
+
+      it("should follow imports of names imported from a cell value") {
+        val code =
+          """object A { object B { val k = 1 } }
+            |import A.B
+            |import B.k
+            |case class C(n: Int = k)
+            |val c = C()""".stripMargin
+
+        splitter.split(code) should be (None)
+      }
+
+      it("should not split a sealed hierarchy") {
+        val code =
+          """sealed trait Color
+            |case object Red extends Color
+            |val c: Color = Red""".stripMargin
+
+        splitter.split(code) should be (None)
+      }
+
+      it("should not split private or protected classes") {
+        splitter.split("private class Helper(val x: Int)\nval h = new Helper(1)") should be (None)
+        splitter.split("protected case class Hidden(n: Int)\nval h = Hidden(1)") should be (None)
+        splitter.split("private[this] class Scoped(n: Int)\nval s = new Scoped(1)") should be (None)
       }
 
       it("should not split a cell that only defines classes") {

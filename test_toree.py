@@ -171,6 +171,43 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
         self.assertEqual(results[-1]['content']['data']['text/plain'], '15150')
 
+    # Cells whose classes the kernel must not move into a REPL line of their own,
+    # because that would change the result or stop the cell compiling.
+    test_statements_unsplit_classes = [
+        {
+            'code': textwrap.dedent("""\
+                implicit val order: Ordering[Int] = Ordering.Int.reverse
+                case class Box(xs: List[Int]) { def ordered = xs.sorted }
+                Box(List(1, 3, 2)).ordered"""),
+            'result': 'List(3, 2, 1)'
+        },
+        {
+            'code': textwrap.dedent("""\
+                private class Helper(val x: Int)
+                new Helper(1).x"""),
+            'result': '1'
+        },
+        {
+            'code': textwrap.dedent("""\
+                sealed trait Color
+                case object Red extends Color
+                case object Blue extends Color
+                val c: Color = Blue
+                c"""),
+            'result': 'Blue'
+        },
+    ]
+
+    def test_cells_with_classes_keep_their_meaning(self):
+        '''Asserts cells the kernel must not split still behave as one REPL line'''
+        for sample in self.test_statements_unsplit_classes:
+            with self.subTest(code=sample['code']):
+                self.flush_channels()
+                reply, output_msgs = self.execute_helper(sample['code'])
+                self.assertEqual(reply['content']['status'], 'ok', output_msgs)
+                results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
+                self.assertEqual(results[-1]['content']['data']['text/plain'], sample['result'])
+
     def execute_helper(self, code, timeout=60, silent=False, store_history=True):
         '''Overrides the jupyter kernel test execute_helper'''
         self.kc.execute(code=code, silent=silent, store_history=store_history)
