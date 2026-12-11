@@ -16,7 +16,6 @@
  */
 package org.apache.toree.kernel.interpreter.scala
 
-import scala.annotation.tailrec
 import scala.tools.nsc.{Global, Settings}
 import scala.tools.nsc.reporters.StoreReporter
 // Renamed because `import global._` below also brings a `Try` into scope.
@@ -35,12 +34,14 @@ import scala.util.{Try => SafeTry}
  *
  * The cell is left alone whenever moving the classes could change what it
  * means or stop it compiling:
- *  - the classes refer to a name the rest of the cell defines or imports;
- *  - the rest of the cell defines an implicit, which the classes could pick
- *    up without naming it;
- *  - the rest of the cell has a wildcard import from one of its own values;
+ *  - the classes refer to a name the rest of the cell defines;
+ *  - a class has the same name as something the rest of the cell defines;
+ *  - the rest of the cell defines an implicit, or imports anything from its
+ *    own values, either of which the classes could use without naming it;
  *  - a class is sealed, since its subclasses must be compiled with it;
  *  - a class is private or protected, since other REPL lines cannot see it.
+ * These checks only look at names, so they also refuse some cells that would
+ * be safe to split, for example a class field named like a value in the cell.
  *
  * One difference remains: if the rest of the cell fails to compile, the
  * classes have already been defined and stay defined.
@@ -87,23 +88,22 @@ class CellSplitter {
 
     val cellNames = others.collect { case d: MemberDef => d.name.toString }.toSet
     val imports = others.collect { case i: Import => i }
-    val cellImports = importsFrom(cellNames, imports)
-    val safeImports = imports.filterNot(cellImports.contains)
-    val unavailable = cellNames ++ cellImports.flatMap(importedNames)
+    val importsFromCell = imports.exists(i => cellNames(rootName(i.expr)))
 
     val referenced = classes.flatMap(_.collect { case Ident(name) => name.toString }).toSet
 
     if (classes.isEmpty || statements.isEmpty) None
     else if (!stats.forall(_.pos.isRange)) None
-    else if ((referenced intersect unavailable).nonEmpty) None
+    else if ((referenced intersect cellNames).nonEmpty) None
+    else if (moved.exists(d => cellNames(d.name.toString))) None
     else if (others.exists { case d: MemberDef => d.mods.isImplicit; case _ => false }) None
-    else if (cellImports.exists(_.selectors.exists(_.name == nme.WILDCARD))) None
+    else if (importsFromCell) None
     else if (moved.exists(_.mods.isSealed)) None
     else if (moved.exists(d => d.mods.isPrivate || d.mods.isProtected || d.mods.hasAccessBoundary)) None
     else {
       def start(t: Tree): Int = startOf(code, t)
 
-      val definitions = (safeImports ++ classes)
+      val definitions = (imports ++ classes)
         .sortBy(start)
         .map(t => code.substring(start(t), t.pos.end))
         .mkString("\n")
@@ -130,23 +130,6 @@ class CellSplitter {
       (d.pos.start :: annotationStarts).min
     case _ => tree.pos.start
   }
-
-  // Imports rooted in a name the cell defines, followed through imports of
-  // imports (`import a.b; import b.c`).
-  private def importsFrom(cellNames: Set[String], imports: List[Import]): List[Import] = {
-    @tailrec
-    def loop(names: Set[String], found: List[Import]): List[Import] = {
-      val next = imports.filter(i => names(rootName(i.expr)))
-      if (next.size == found.size) found
-      else loop(names ++ next.flatMap(importedNames), next)
-    }
-    loop(cellNames, Nil)
-  }
-
-  private def importedNames(i: Import): List[String] =
-    i.selectors.flatMap(s => List(s.name, s.rename))
-      .filter(n => n != null && n != nme.WILDCARD)
-      .map(_.toString)
 
   private def rootName(tree: Tree): String = tree match {
     case Select(qualifier, _) => rootName(qualifier)

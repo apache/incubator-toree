@@ -84,20 +84,61 @@ class CellSplitterSpec extends AnyFunSpec with Matchers {
           "@SerialVersionUID(1L) final case class Sale(qty: Int)")
       }
 
-      it("should give the classes the cell's imports that do not depend on the cell") {
+      it("should give the classes the cell's imports") {
         val code =
           """import java.time.LocalDate
-            |val ses = spark
-            |import ses.sparkContext
             |case class Event(day: LocalDate)
-            |val events = sparkContext.parallelize(Seq(Event(LocalDate.now)))""".stripMargin
+            |val events = Seq(Event(LocalDate.now))""".stripMargin
 
         val parts = splitter.split(code).get
 
         parts.definitions should be (
           "import java.time.LocalDate\ncase class Event(day: LocalDate)")
         parts.rest should include ("import java.time.LocalDate")
-        parts.rest should include ("import ses.sparkContext")
+      }
+
+      it("should not split when the cell imports anything from its own values") {
+        // Rev.ord is an implicit the class would use without naming it
+        val namedImplicit =
+          """object Rev { implicit val ord: Ordering[Int] = Ordering.Int.reverse }
+            |import Rev.ord
+            |case class Box(xs: List[Int]) { def ordered = xs.sorted }
+            |Box(List(1, 3, 2)).ordered""".stripMargin
+        val renamed =
+          """object Rev { implicit val ord: Ordering[Int] = Ordering.Int.reverse }
+            |import Rev.{ord => o}
+            |case class Box(xs: List[Int]) { def ordered = xs.sorted }
+            |Box(List(1, 3, 2)).ordered""".stripMargin
+        val plain =
+          """val ses = spark
+            |import ses.sparkContext
+            |case class Event(n: Int)
+            |val events = sparkContext.parallelize(Seq(Event(1)))""".stripMargin
+
+        splitter.split(namedImplicit) should be (None)
+        splitter.split(renamed) should be (None)
+        splitter.split(plain) should be (None)
+      }
+
+      it("should not split when a class shares a name with the rest of the cell") {
+        // As one line this is a duplicate definition; split, it would compile
+        splitter.split("class Row(n: Int)\ntype Row = Int\nval r: Row = 1") should be (None)
+      }
+
+      it("should see names bound by a pattern in the rest of the cell") {
+        val code =
+          """val (limit, other) = (5, 6)
+            |case class Capped(n: Int = limit)
+            |val c = Capped()""".stripMargin
+
+        splitter.split(code) should be (None)
+      }
+
+      it("should split a cell written on one line") {
+        val parts = splitter.split("case class C(x: Int); C(1).x").get
+
+        parts.definitions should be ("case class C(x: Int)")
+        parts.rest should be ("; C(1).x")
       }
 
       it("should not split when a class uses a value the cell defines") {

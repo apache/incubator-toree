@@ -195,6 +195,14 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         },
         {
             'code': textwrap.dedent("""\
+                object Rev { implicit val ord: Ordering[Int] = Ordering.Int.reverse }
+                import Rev.ord
+                case class Sorted(xs: List[Int]) { def ordered = xs.sorted }
+                Sorted(List(1, 3, 2)).ordered"""),
+            'result': 'List(3, 2, 1)'
+        },
+        {
+            'code': textwrap.dedent("""\
                 private class Helper(val x: Int)
                 new Helper(1).x"""),
             'result': '1'
@@ -209,6 +217,14 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
             'result': 'Blue'
         },
     ]
+
+    def test_one_line_cell_with_a_class(self):
+        '''Asserts a cell split on one line still runs the code after the class'''
+        self.flush_channels()
+        reply, output_msgs = self.execute_helper('case class OneLine(x: Int); OneLine(7).x')
+        self.assertEqual(reply['content']['status'], 'ok', output_msgs)
+        results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
+        self.assertEqual(results[-1]['content']['data']['text/plain'], '7')
 
     def test_cells_with_classes_keep_their_meaning(self):
         '''Asserts cells the kernel must not split still behave as one REPL line'''
