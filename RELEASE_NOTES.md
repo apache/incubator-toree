@@ -68,6 +68,17 @@
   built for both Scala 2.12 and 2.13:
   - Assembly jar: `toree-assembly-<VERSION>.jar` → `toree-assembly_<SCALA_VERSION>-<VERSION>.jar`
   - Maven artifactId: `toree-assembly` → `toree-assembly_<SCALA_VERSION>`
+* `PluginSearcher.internal` and `PluginSearcher.search` return
+  `org.apache.toree.plugins.ClassInfo` instead of classutil's
+  `org.clapper.classutil.ClassInfo`, and the protected `newClassFinder`
+  methods are replaced by `loadClasses`. Code that consumed classutil types from
+  the plugin API must switch to the new type, which carries only the class name,
+  superclass, interfaces, whether it is concrete, and its location.
+* The execute request handled by `ExecuteRequestRelay`, `InterpreterActor` and
+  `ExecuteRequestTaskActor` carries a separate stderr stream:
+  `(ExecuteRequest, KernelMessage, OutputStream, OutputStream)`. Code that sends
+  the old three-element tuple to these actors directly must add the stream.
+  Jupyter clients are unaffected.
 
 ## 0.5.0-incubating (2022.04)
 
