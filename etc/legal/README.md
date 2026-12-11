@@ -78,8 +78,8 @@ what makes the audit below tractable.
 Most of what ships is never named in the build. Of the artifacts in the
 assembly jar, roughly three quarters arrive transitively — nobody adds
 `shapeless`, `jansi` or `spring-jcl` to `libraryDependencies`; they come in
-behind `coursier`, `spring-core` and `play-json`. A dependency bump therefore changes the bundled set in ways the
-diff does not show.
+behind `coursier`, `spring-core` and `play-json`. A dependency bump therefore
+changes the bundled set in ways the diff does not show.
 
 The history bears this out: of the commits that changed
 `project/Dependencies.scala`, only about one in six also updated
@@ -143,10 +143,10 @@ shipping. Check the jar, not the graph:
 unzip -l target/scala-2.12/toree-assembly_2.12-*.jar | grep -c 'scala/xml'
 ```
 
-Note that `scala-collection-compat` and `scala-java8-compat` publish classes
-under `scala/collection/compat` and `scala/concurrent/java8`. Those *are*
-bundled and *are* separate artifacts with their own entries — finding classes
-under `scala/` in the jar does not mean the Scala distribution leaked in.
+Note that `scala-java8-compat` publishes classes under `scala/compat/java8`
+and `scala/concurrent/java8`. Those *are* bundled and *are* a separate artifact
+with its own entry — finding classes under `scala/` in the jar does not mean
+the Scala distribution leaked in.
 
 ### The jar is not the classpath either
 
@@ -194,7 +194,7 @@ project's own package plus `shaded`, so what follows is the original package:
 always named after the artifact — `dev.dirs:directories` ships as
 `coursier/cache/shaded/dirs/dev/dirs` — so match on the group as well.
 
-Six artifacts reach the distribution this way today:
+These artifacts reach the distribution this way today:
 
 - **`org.fusesource.hawtjni:hawtjni-runtime:1.17`**, inside `jansi` 1.18.
   Its classes ship at `org/fusesource/hawtjni/runtime/`, and the version comes
@@ -205,6 +205,13 @@ Six artifacts reach the distribution this way today:
   ASF Category B, but because the grant is a disjunction Toree takes it under
   Apache-2.0, which is why the entry sits in the Apache section with no
   bundled license copy.
+
+- **FastDoubleParser**, **schubfach** and part of **bigint**, inside
+  `jackson-core` 2.15.2 at `com/fasterxml/jackson/core/io/doubleparser/` and
+  `com/fasterxml/jackson/core/io/schubfach/`. FastDoubleParser and schubfach
+  are MIT and bigint is BSD-2-Clause, so their texts are bundled under
+  `licenses/`. jackson-core ships `META-INF/FastDoubleParser-NOTICE`, which
+  `NOTICE_extras` reproduces.
 
 - **`org.jsoup:jsoup:1.13.1`**, inside `coursier-util` 2.0.0, relocated to
   `coursier/util/shaded/org/jsoup/`. jsoup is MIT, so the notice has to travel
@@ -289,7 +296,7 @@ guessable and varies per project — `v14.0.1`, `rel/2.5.1`, `ASM_7_1`,
 constructing it, and confirm the file exists at that tag; `guava` v14.0.1,
 for instance, has `COPYING` and no `LICENSE`.
 
-Two links are deliberately left on `master` because upstream offers no usable
+Three links are deliberately left on `master` because upstream offers no usable
 tag. Do not "fix" them without checking:
 
 - `jupyter/jvm-repr` — the `0.1.0` tag predates the addition of the `LICENSE`
@@ -312,8 +319,8 @@ and prefer the jar's copy over the upstream repository's when they differ —
 the jar is what ships.
 
 Copying by hand has corrupted these files before: a license text replaced by
-hand once carried a line wrap that split "You" across two lines. Extract with `unzip -p` or `curl`, and diff the result against
-what you commit.
+hand once carried a line wrap that split "You" across two lines. Extract with
+`unzip -p` or `curl`, and diff the result against what you commit.
 
 Identical and overlapping notices are deduplicated rather than repeated: the
 three Jackson artifacts ship byte-identical text and share one block, and
