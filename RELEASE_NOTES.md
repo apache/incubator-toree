@@ -23,13 +23,13 @@
 
 * Add support to Scala 2.13
 * Remove support to Scala 2.11
-* Upgrade to Apache Spark 3.5.10 (3.5.x LTS)
+* Upgrade to Apache Spark 3.5.10
 * Support running on Java 17
-* Find built-in magics and plugins with ASM instead of classutil, which failed on Java 17
-* Send output written to System.err to the notebook as stderr instead of stdout
-* Stop a failed cell from adding `lastException = null` and a `null` result to the next cell
-* Allow a case class to be used in a Dataset in the same cell that defines it when running on a cluster
-* Fix code completeness checks on Scala 2.13, which reported every valid cell as invalid
+* Replace classutil with ASM for plugin scanning (fixes magic loading on Java 17)
+* Route System.err output to the stderr stream instead of stdout
+* Fix failed cells leaking `lastException = null` into the next cell's output
+* Allow defining and using case classes with Spark in the same cell on a cluster
+* Fix is_complete returning invalid for valid Scala 2.13 code
 * Added support to Jupyter Spark monitor
 * Downgrade Guava to 14.0.1 to align with Spark
 * Migrated to use Apache Pekko instead of Akka

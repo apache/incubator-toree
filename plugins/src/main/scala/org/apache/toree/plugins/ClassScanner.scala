@@ -28,7 +28,7 @@ import scala.collection.mutable
 import scala.util.control.NonFatal
 
 /**
- * Structure of a class read from its class file, without loading the class.
+ * Class metadata read from bytecode without loading the class.
  *
  * @param name The fully-qualified class name
  * @param superClassName The fully-qualified name of the superclass, or empty
@@ -48,18 +48,17 @@ case class ClassInfo(
 }
 
 /**
- * Reads class structure from jars and directories with ASM.
+ * Scans jars, zips, and directories for class metadata using ASM.
  */
 object ClassScanner {
   private val logger = LoggerFactory.getLogger(this.getClass)
 
   /**
-   * Reads every class in the given jars, zips and directories, plus the jars
-   * named by each jar's manifest Class-Path. A path that cannot be read is
-   * logged and skipped so that the remaining paths are still scanned.
+   * Scans the given jars, zips, and directories for classes, following any
+   * manifest Class-Path entries. Unreadable paths are logged and skipped.
    *
-   * @param paths The jars, zips and directories to scan
-   * @return Information about each class found
+   * @param paths The jars, zips, and directories to scan
+   * @return Metadata for each class found
    */
   def scan(paths: Seq[File]): Seq[ClassInfo] = {
     val visited = mutable.Set[File]()
@@ -125,7 +124,7 @@ object ClassScanner {
     }
   }
 
-  // module-info.class describes a module rather than a class.
+  // Skip JPMS module descriptors (not loadable classes)
   private def isClassFile(name: String): Boolean =
     name.endsWith(".class") && !name.endsWith("module-info.class")
 

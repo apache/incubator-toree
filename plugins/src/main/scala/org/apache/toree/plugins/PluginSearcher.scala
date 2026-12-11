@@ -42,10 +42,10 @@ class PluginSearcher {
   }
 
   /**
-   * Reads the structure of every class in the given paths.
+   * Scans the provided paths (jars/zips/directories) for class information.
    *
-   * @param paths The jars, zips and directories to read
-   * @return Information about each class found
+   * @param paths The paths to scan
+   * @return Class information found in the given paths
    */
   protected def loadClasses(paths: Seq[File]): Seq[ClassInfo] =
     ClassScanner.scan(paths)

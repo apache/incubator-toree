@@ -287,12 +287,11 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
     }, Some(_))
 
   /**
-   * Interprets a cell. When the cell defines top-level classes and also runs
-   * other code, the classes are compiled first as a REPL line of their own,
-   * so that Spark can rebuild their instances on executors without running
-   * the rest of the cell there. See [[CellSplitter]]. If the classes do not
-   * compile on their own, the cell is interpreted as written.
-   */
+    * Compiles any top-level class definitions in a separate REPL line before running
+    * the rest of the cell, so executors can instantiate them without re-running the
+    * cell's body (see [[CellSplitter]]). Falls back to running the cell as-is if the
+    * split definitions don't compile on their own.
+    */
   protected def interpretCell(code: String): Results.Result =
     cellSplitter.flatMap(_.split(code)) match {
       case Some(parts) =>
@@ -357,9 +356,8 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
          val (obj, defStr, text) = prepareResult(lastOutput)
          defStr.foreach(kernel.display.content(MIMEType.PlainText, _))
          val output = interpretConstructExecuteError(text.get)
-         // Building the error re-binds lastException through the REPL, which
-         // echoes the binding into lastResultOut. Drop that echo so the next
-         // cell does not report it as its own output.
+         // interpretConstructExecuteError uses the REPL to read and reset lastException,
+         // which writes to lastResultOut; clear it so it doesn't leak into the next cell.
          lastResultOut.reset()
          (ToreeResults.Error, Right(output))
 

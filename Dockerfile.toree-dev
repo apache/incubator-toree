@@ -26,7 +26,7 @@ USER root
 ARG APACHE_SPARK_VERSION=3.5.10
 ARG SCALA_VERSION=2.12
 
-# Java runtime the kernel runs on. Spark 3.5 supports Java 8, 11 and 17.
+# JDK version for the kernel (Spark 3.5 supports 8, 11, and 17)
 ARG JAVA_VERSION=17
 
 RUN JAVA_BIN=`update-alternatives --list java | grep "java-${JAVA_VERSION}-openjdk"` ; \

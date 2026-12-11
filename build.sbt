@@ -78,10 +78,9 @@ ThisBuild / javaOptions ++= Seq(
   "-Xms1024M", "-Xmx4096M", "-Xss2m", "-XX:MetaspaceSize=1024M",
   "-XX:ReservedCodeCacheSize=256M", "-XX:+HeapDumpOnOutOfMemoryError"
 )
-// Tests that start a local SparkContext run in the forked test JVM, outside
-// spark-submit, so they need the module flags spark-submit normally adds on
-// Java 17. This list is Spark 3.5's JavaModuleOptions.DEFAULT_MODULE_OPTIONS;
-// -XX:+IgnoreUnrecognizedVMOptions lets Java 8 start with the same flags.
+// Forked sbt tests start local SparkContexts directly rather than via spark-submit,
+// so pass Spark 3.5's JavaModuleOptions.DEFAULT_MODULE_OPTIONS here for Java 17.
+// -XX:+IgnoreUnrecognizedVMOptions keeps the same list working on Java 8.
 ThisBuild / javaOptions ++= Seq(
   "-XX:+IgnoreUnrecognizedVMOptions",
   "--add-opens=java.base/java.lang=ALL-UNNAMED",

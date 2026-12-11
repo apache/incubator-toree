@@ -325,7 +325,7 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
       val parse = iMain.parse(code)
       parse match {
         case Left(Results.Error) => ("invalid", "")
-        // Scala 2.13's IMain.parse returns Right(trees) for code that parses.
+        // In Scala 2.13, IMain.parse returns Right(trees) on valid input.
         case Right(_) | Left(Results.Success) =>
           val lines = code.split("\n", -1)
           val numLines = lines.length

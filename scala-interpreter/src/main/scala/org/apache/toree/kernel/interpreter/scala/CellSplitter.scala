@@ -21,22 +21,22 @@ import scala.tools.nsc.reporters.StoreReporter
 import scala.util.{Try => SafeTry}
 
 /**
- * Splits a cell's top-level class definitions from the rest of the cell, so
- * the interpreter can compile them as a REPL line of their own.
+ * Splits top-level class (and companion object) definitions out of a cell so
+ * they can be compiled in their own REPL line.
  *
- * Spark rebuilds an instance of a notebook-defined case class on an executor
- * (for example when it decodes a Dataset) by creating the REPL line object
- * that encloses the class. Creating that object runs every statement of the
- * line. If the same line also used `spark`, that statement fails on the
- * executor, so the job fails. A line holding only class definitions is safe
- * to run anywhere.
+ * When a Spark executor deserializes or decodes an instance of a REPL-defined
+ * class (e.g. a case class in a Dataset), it instantiates the enclosing REPL
+ * wrapper, which runs every top-level statement in that line. If the same cell
+ * also touches `spark` or `sc`, executor-side instantiation fails. Putting the
+ * class definitions in a line by themselves avoids running the rest of the cell
+ * on executors.
  *
- * The split is only offered when it cannot change what the cell means: the
- * classes must not refer to any name the rest of the cell defines.
+ * Skips splitting if the extracted classes reference any top-level member or
+ * explicit import defined by the rest of the cell.
  */
 class CellSplitter {
-  // A parse-only compiler. Range positions give each top-level statement's
-  // exact extent in the source, which the interpreter's own parser does not.
+  // Separate parse-only compiler with -Yrangepos so we get start/end offsets
+  // for each top-level statement (the main IMain doesn't enable range positions).
   private val global: Global = {
     val settings = new Settings()
     settings.Yrangepos.value = true
@@ -46,12 +46,12 @@ class CellSplitter {
 
   import global._
 
-  // The parser needs a current run.
+  // Global's parser requires an initialized Run.
   private lazy val run = new Run
 
   /**
-   * Returns the cell split into class definitions and the remaining code, or
-   * None when the cell should be interpreted as written.
+   * Splits `code` into extracted class definitions and the remaining cell body,
+   * or `None` if the cell shouldn't be split.
    */
   def split(code: String): Option[CellSplitter.Parts] = synchronized {
     SafeTry(parse(code)).toOption.flatten.flatMap(stats => plan(code, stats))
@@ -94,8 +94,8 @@ class CellSplitter {
         .map(t => code.substring(start(t), t.pos.end))
         .mkString("\n")
 
-      // Keep the newlines of each removed class so that line numbers in
-      // compiler messages for the rest of the cell still match the cell.
+      // Preserve newlines where classes were stripped so compiler error line
+      // numbers still line up with the original cell.
       val rest = classes.sortBy(start).foldRight(code) { (t, text) =>
         val removed = text.substring(start(t), t.pos.end)
         text.substring(0, start(t)) + removed.filter(_ == '\n') + text.substring(t.pos.end)
@@ -105,8 +105,8 @@ class CellSplitter {
     }
   }
 
-  // A definition's range starts after its annotations, and an annotation's
-  // range starts after its '@', so include both.
+  // scalac's range for a MemberDef excludes its annotations, and each
+  // annotation's range starts after '@'.
   private def startOf(code: String, tree: Tree): Int = tree match {
     case d: MemberDef =>
       val annotationStarts = d.mods.annotations.filter(_.pos.isRange).map { a =>

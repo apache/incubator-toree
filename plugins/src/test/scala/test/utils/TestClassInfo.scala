@@ -20,7 +20,6 @@ import java.io.File
 
 import org.apache.toree.plugins.ClassInfo
 
-/** Builds class information for tests, defaulting every unspecified field. */
 object TestClassInfo {
   def apply(
     name: String = "",

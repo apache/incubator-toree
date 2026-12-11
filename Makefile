@@ -32,7 +32,7 @@ endif
 
 APACHE_SPARK_VERSION?=3.5.10
 SCALA_VERSION?=2.12
-# Java version the system-test image runs the kernel on
+# JDK version installed in the system-test image
 JAVA_VERSION?=17
 IMAGE?=jupyter/all-spark-notebook:latest
 EXAMPLE_IMAGE?=apache/toree-examples
@@ -224,17 +224,17 @@ jupyter: .toree-dev-image pip-release
 SYSTEM_TEST_RESOURCES:=target/system-test-resources
 SYSTEM_TEST_ADDJAR_SRC:=etc/system-test/addjar/org/apache/toree/systemtest/TestClass.java
 
-# Jar the system test loads with %AddJar, built from source because ASF source
-# releases must not contain binaries. Java 8 bytecode loads on every supported JDK.
+# Build the %AddJar test fixture from source instead of checking in a jar
+# (ASF source releases cannot ship binaries). Target Java 8 so it loads on all supported JDKs.
 $(SYSTEM_TEST_RESOURCES)/TestJar.jar: $(SYSTEM_TEST_ADDJAR_SRC)
 	@rm -rf $(SYSTEM_TEST_RESOURCES)/classes
 	@mkdir -p $(SYSTEM_TEST_RESOURCES)/classes
 	javac -source 8 -target 8 -Xlint:-options -d $(SYSTEM_TEST_RESOURCES)/classes $<
 	jar cf $@ -C $(SYSTEM_TEST_RESOURCES)/classes .
 
-# The kernel runs against a standalone Spark master and worker rather than
-# local mode, so executors are separate JVMs. Only then must classes defined in
-# cells be shipped to and rebuilt on executors, which local mode never tests.
+# Run against a standalone Spark master/worker instead of local mode so executors
+# live in separate JVMs; local mode shares one JVM and never exercises shipping
+# cell-defined classes to executors.
 system-test: pip-release .toree-dev-image $(SYSTEM_TEST_RESOURCES)/TestJar.jar
 	@echo '-- Running jupyter kernel tests'
 	@docker run -t --rm \

@@ -77,8 +77,8 @@ class ClassScannerSpec extends AnyFunSpec with Matchers with BeforeAndAfterEach 
 
   describe("ClassScanner") {
     describe("#scan") {
-      // Java 9+ blocks reflective access to JarFile's entry class; scanning a
-      // jar is the path that failed on Java 17 with the old scanner.
+      // Exercises the jar-scanning path that broke classutil on Java 17
+      // (reflective access to JarFile's non-public entry class).
       it("should read class structure from a jar") {
         val jar = writeJar("plugins.jar", Seq(classOf[TestPlugin], classOf[Plugin]))
 

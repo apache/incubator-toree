@@ -17,8 +17,8 @@
 package org.apache.toree.systemtest;
 
 /**
- * Class the system test loads with %AddJar. It is built into a jar during
- * `make system-test` because ASF source releases must not contain binaries.
+ * Fixture class for the %AddJar system test, compiled into a jar by
+ * `make system-test` so no binary jar is checked into the source tree.
  */
 public class TestClass {
     public String sayHello(String name) {

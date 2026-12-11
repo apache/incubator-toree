@@ -36,28 +36,22 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
     # Code in the kernel's language to write "hello, world" to stdout
     code_hello_world = "println(\"hello, world\")"
 
-    # Code that writes to stderr
     code_stderr = "System.err.println(\"oops\")"
 
-    # Code that fails at runtime
     code_generate_error = "throw new RuntimeException(\"boom\")"
 
-    # Samples whose execute_result jupyter_kernel_test checks
     code_execute_result = [
         {'code': '6*7', 'result': '42'},
     ]
 
-    # Samples that publish display_data through the kernel API
     code_display_data = [
         {'code': 'kernel.display.html("<b>hi</b>")', 'mime': 'text/html'},
     ]
 
-    # Code that clears the cell output
     code_clear_output = "kernel.display.clear()"
 
-    # Toree has no handler for inspect_request or history_request, and its
-    # execute replies carry no pager payloads, so jupyter_kernel_test's tests
-    # for those features cannot pass. Remove them rather than skip them.
+    # Toree does not implement inspect_request, history_request, or pager payloads.
+    # Disable these inherited tests instead of letting jupyter_kernel_test skip them.
     test_inspect = None
     test_history = None
     test_pager = None
@@ -81,8 +75,7 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         {'code': '%showtypes off\n1', 'result': '1'}
     ]
 
-    # Like IPython's console, Toree treats a multi-line block as complete only
-    # once it ends with a blank line.
+    # Multi-line blocks need a trailing blank line to be considered complete (matching IPython).
     complete_code_samples = [
         "6 * 7",
         "case class Foo(bar: Int)",
@@ -147,7 +140,7 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
                 self.assertEqual(output_msgs[-1]['content']['data']['text/plain'], sample['result'])
 
     def test_cell_after_error_reports_only_its_own_output(self):
-        '''Asserts a failed cell leaves nothing behind in the next cell's output'''
+        '''Asserts a failed cell does not leak output into the next cell'''
         self.flush_channels()
         reply, _ = self.execute_helper('throw new RuntimeException("boom")')
         self.assertEqual(reply['content']['status'], 'error')
@@ -158,8 +151,7 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         self.assertEqual(output_msgs[0]['content']['data']['text/plain'], '42')
 
     def test_runs_on_a_standalone_cluster(self):
-        '''Asserts the kernel uses the cluster make system-test starts, so the
-        tests below exercise executors in separate JVMs'''
+        '''Asserts the kernel connects to the standalone cluster so Spark jobs run on separate executor JVMs'''
         self.flush_channels()
         reply, output_msgs = self.execute_helper('sc.master')
         self.assertEqual(reply['content']['status'], 'ok')
@@ -167,9 +159,8 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         self.assertEqual(results[-1]['content']['data']['text/plain'], 'spark://localhost:7077')
 
     def test_case_class_dataset_in_one_cell(self):
-        '''Asserts a case class can be used in a Dataset in the cell that defines it.
-        Executors rebuild the class's enclosing REPL line, which must not rerun
-        the cell's Spark code there.'''
+        '''Asserts a case class can be defined and used in a Dataset in the same cell
+        without executors re-running the cell's Spark code when loading the class'''
         self.flush_channels()
         code = textwrap.dedent("""\
             case class Point(x: Int, y: Int)
@@ -203,7 +194,6 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
 
 if __name__ == '__main__':
     result = unittest.main(exit=False, verbosity=2).result
-    # A skipped test checks nothing, so treat it as a failure.
     if result.skipped:
         print(f"{len(result.skipped)} test(s) skipped; fix or remove them", file=sys.stderr)
         sys.exit(1)
