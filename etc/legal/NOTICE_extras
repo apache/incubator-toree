@@ -6,7 +6,7 @@ org.apache.pekko:pekko-slf4j_2.12:1.1.5 -> https://github.com/apache/pekko/blob/
 com.fasterxml.jackson.core:jackson-core:2.15.2 -> https://github.com/FasterXML/jackson-core/blob/2.x/src/main/resources/META-INF/jackson-core-NOTICE
 com.fasterxml.jackson.core:jackson-databind:2.15.2 -> https://github.com/FasterXML/jackson-databind/blob/2.x/src/main/resources/META-INF/NOTICE
 com.fasterxml.jackson.core:jackson-annotations:2.15.2 -> https://github.com/FasterXML/jackson-annotations/blob/2.x/src/main/resources/META-INF/NOTICE
-org.scala-lang.modules:scala-collection-compat_2.12:2.7.0 -> https://github.com/scala/scala-collection-compat/blob/v2.7.0/NOTICE
+ch.randelshofer:fastdoubleparser (shaded into jackson-core 2.15.2) -> META-INF/FastDoubleParser-NOTICE in jackson-core-2.15.2.jar
 org.scala-lang.modules:scala-java8-compat_2.12:1.0.2 -> https://github.com/scala/scala-java8-compat/blob/v1.0.2/NOTICE
 org.springframework:spring-core:5.2.2.RELEASE -> https://github.com/spring-projects/spring-framework/blob/v5.2.2.RELEASE/src/docs/dist/notice.txt
 org.springframework:spring-jcl:5.2.2.RELEASE -> https://github.com/spring-projects/spring-framework/blob/v5.2.2.RELEASE/src/docs/dist/notice.txt
@@ -18,23 +18,6 @@ Copyright (c) 2002-2021 EPFL
 Copyright (c) 2011-2021 Lightbend, Inc.
 
 scala-java8-compat includes software developed at
-LAMP/EPFL (https://lamp.epfl.ch/) and
-Lightbend, Inc. (https://www.lightbend.com/).
-
-Licensed under the Apache License, Version 2.0 (the "License").
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
-------
-
-scala-collection-compat
-Copyright (c) 2002-2022 EPFL
-Copyright (c) 2011-2022 Lightbend, Inc.
-
-Scala includes software developed at
 LAMP/EPFL (https://lamp.epfl.ch/) and
 Lightbend, Inc. (https://www.lightbend.com/).
 
@@ -182,3 +165,41 @@ Copyright © 2023 Werner Randelshofer, Switzerland. MIT License.
 
 See FastDoubleParser-NOTICE for details of other source code included in FastDoubleParser
 and the licenses and copyrights that apply to that code.
+
+------
+
+# FastDoubleParser
+
+This is a Java port of Daniel Lemire's fast_float project.
+This project provides parsers for double, float, BigDecimal and BigInteger values.
+
+## Copyright
+
+Copyright © 2023 Werner Randelshofer, Switzerland.
+
+## Licensing
+
+This code is licensed under MIT License.
+https://github.com/wrandelshofer/FastDoubleParser/blob/522be16e145f43308c43b23094e31d5efcaa580e/LICENSE
+(The file 'LICENSE' is included in the sources and classes Jar files that are released by this project
+- as is required by that license.)
+
+Some portions of the code have been derived from other projects.
+All these projects require that we include a copyright notice, and some require that we also include some text of their
+license file.
+
+fast_double_parser, Copyright (c) 2022 Daniel Lemire. Apache 2.0 License.
+https://github.com/fastfloat/fast_float
+https://github.com/fastfloat/fast_float/blob/dc88f6f882ac7eb8ec3765f633835cb76afa0ac2/LICENSE-APACHE
+
+fast_float, Copyright (c) 2021 The fast_float authors. Apache 2.0 License.
+https://github.com/fastfloat/fast_float
+https://github.com/lemire/fast_double_parser/blob/07d9189a8fb815fe800cb15ca022e7a07093236e/LICENSE
+
+bigint, Copyright 2020 Tim Buktu. 2-clause BSD License.
+https://github.com/tbuktu/bigint/tree/floatfft
+https://github.com/tbuktu/bigint/blob/617c8cd8a7c5e4fb4d919c6a4d11e2586107f029/LICENSE
+https://github.com/wrandelshofer/FastDoubleParser/blob/39e123b15b71f29a38a087d16a0bc620fc879aa6/bigint-LICENSE
+(We only use those portions of the bigint project that can be licensed under 2-clause BSD License.)
+(The file 'bigint-LICENSE' is included in the sources and classes Jar files that are released by this project
+- as is required by that license.)
