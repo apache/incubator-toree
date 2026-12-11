@@ -47,16 +47,21 @@ RUN JDK_NAME=`{ update-java-alternatives --list || true ; } | awk '{print $1}' |
     if [ "$JAVA_VERSION" = "8" ]; then WANT='version "1.8'; else WANT="version \"${JAVA_VERSION}"; fi && \
     java -version 2>&1 | tee /dev/stderr | grep "$WANT" > /dev/null
 
-# Installing Spark3
+# Installing Spark3. Chained with && so a failed or truncated download fails
+# the build here instead of leaving /usr/local/spark pointing at nothing.
+# closer.lua sends us to dlcdn; when dlcdn hangs rather than refusing, it does
+# not fall back, so retry from archive.apache.org.
 RUN if [ "$SCALA_VERSION" = "2.13" ]; then APACHE_SPARK_CUSTOM_NAME=hadoop3-scala2.13; else APACHE_SPARK_CUSTOM_NAME=hadoop3; fi && \
     SPARK_TGZ_NAME=spark-${APACHE_SPARK_VERSION}-bin-${APACHE_SPARK_CUSTOM_NAME} && \
     if [ ! -d "/usr/local/$SPARK_TGZ_NAME" ]; then \
-        cd /tmp ; \
-        wget -q https://www.apache.org/dyn/closer.lua/spark/spark-${APACHE_SPARK_VERSION}/${SPARK_TGZ_NAME}.tgz?action=download -O ${SPARK_TGZ_NAME}.tgz ; \
-        tar -xzf ${SPARK_TGZ_NAME}.tgz -C /usr/local ; \
+        cd /tmp && \
+        { wget -q --timeout=60 https://www.apache.org/dyn/closer.lua/spark/spark-${APACHE_SPARK_VERSION}/${SPARK_TGZ_NAME}.tgz?action=download -O ${SPARK_TGZ_NAME}.tgz || \
+          wget -q --timeout=60 https://archive.apache.org/dist/spark/spark-${APACHE_SPARK_VERSION}/${SPARK_TGZ_NAME}.tgz -O ${SPARK_TGZ_NAME}.tgz ; } && \
+        tar -xzf ${SPARK_TGZ_NAME}.tgz -C /usr/local && \
         rm ${SPARK_TGZ_NAME}.tgz ; \
-        ln -snf /usr/local/$SPARK_TGZ_NAME /usr/local/spark ; \
-    fi
+    fi && \
+    ln -snf /usr/local/$SPARK_TGZ_NAME /usr/local/spark && \
+    test -x /usr/local/spark/bin/spark-submit
 
 # Remove other scala kernels
 RUN cd /opt/conda/share/jupyter/kernels/ && \
