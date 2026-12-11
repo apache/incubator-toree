@@ -55,7 +55,8 @@ object ClassScanner {
 
   /**
    * Scans the given jars, zips, and directories for classes, following any
-   * manifest Class-Path entries. Unreadable paths are logged and skipped.
+   * manifest Class-Path entries. Unreadable paths and class files are logged
+   * and skipped.
    *
    * @param paths The jars, zips, and directories to scan
    * @return Metadata for each class found
@@ -65,7 +66,9 @@ object ClassScanner {
     val results = Seq.newBuilder[ClassInfo]
 
     def visit(path: File): Unit = {
-      val file = path.getAbsoluteFile
+      // Normalized, so manifest entries such as ../lib/a.jar that lead back to
+      // a jar already scanned are recognized and cannot recurse forever.
+      val file = path.toPath.toAbsolutePath.normalize.toFile
       if (visited.add(file)) {
         try {
           val lowerName = file.getName.toLowerCase
@@ -89,9 +92,12 @@ object ClassScanner {
   private def scanJar(file: File): (Seq[ClassInfo], Seq[File]) = {
     val jar = new JarFile(file)
     try {
+      // Entries under META-INF/ include multi-release copies of classes
+      // (META-INF/versions/N/...), which would shadow the base class the JVM
+      // actually loads on older runtimes.
       val classes = jar.entries().asScala
-        .filter(e => !e.isDirectory && isClassFile(e.getName))
-        .map(e => {
+        .filter(e => !e.isDirectory && !e.getName.startsWith("META-INF/") && isClassFile(e.getName))
+        .flatMap(e => readSafely(s"$file!${e.getName}") {
           val in = jar.getInputStream(e)
           try read(in, file) finally in.close()
         })
@@ -114,7 +120,7 @@ object ClassScanner {
     try {
       paths.iterator().asScala
         .filter(p => Files.isRegularFile(p) && isClassFile(p.getFileName.toString))
-        .map((p: Path) => {
+        .flatMap((p: Path) => readSafely(p.toString) {
           val in = new FileInputStream(p.toFile)
           try read(in, dir) finally in.close()
         })
@@ -126,7 +132,15 @@ object ClassScanner {
 
   // Skip JPMS module descriptors (not loadable classes)
   private def isClassFile(name: String): Boolean =
-    name.endsWith(".class") && !name.endsWith("module-info.class")
+    name.endsWith(".class") && name != "module-info.class" && !name.endsWith("/module-info.class")
+
+  // One unreadable class file should not cost every other class in its jar.
+  private def readSafely(description: String)(body: => ClassInfo): Option[ClassInfo] =
+    try Some(body) catch {
+      case NonFatal(ex) =>
+        logger.warn(s"Skipping unreadable class file $description", ex)
+        None
+    }
 
   private def read(in: InputStream, location: File): ClassInfo = {
     val reader = new ClassReader(in)
