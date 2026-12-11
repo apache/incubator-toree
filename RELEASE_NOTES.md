@@ -30,6 +30,7 @@
 * Fix failed cells leaking `lastException = null` into the next cell's output
 * Allow defining and using case classes with Spark in the same cell on a cluster
 * Fix is_complete returning invalid for valid Scala 2.13 code
+* Run each line magic once per call (bridge methods made them run twice)
 * Added support to Jupyter Spark monitor
 * Downgrade Guava to 14.0.1 to align with Spark
 * Migrated to use Apache Pekko instead of Akka

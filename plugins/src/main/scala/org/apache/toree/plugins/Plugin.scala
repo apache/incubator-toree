@@ -89,9 +89,15 @@ trait Plugin {
     allMethods.filter(_.isEvents)
   }
 
-  /** Represents all public/protected methods contained by this plugin. */
+  /**
+   * Represents all public/protected methods contained by this plugin.
+   *
+   * Bridge methods are skipped. When a method narrows an inherited return type,
+   * as line magics do with `execute`, scalac adds a bridge that carries the same
+   * annotations, so counting it would run each event handler twice.
+   */
   private final lazy val allMethods: Seq[PluginMethod] =
-    getClass.getMethods.map(PluginMethod.apply(this, _: Method))
+    getClass.getMethods.filterNot(_.isBridge).map(PluginMethod.apply(this, _: Method))
 
   /** Represents mapping of event names to associated plugin methods. */
   @Internal private[plugins] final lazy val eventMethodMap: Map[String, Seq[PluginMethod]] = {
