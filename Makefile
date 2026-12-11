@@ -90,7 +90,7 @@ clean: clean-dist
 	@rm -f $(TOREE_DEV_IMAGE_STAMP)
 	@-docker rmi -f $(TOREE_DEV_IMAGE_TAG)
 
-$(TOREE_DEV_IMAGE_STAMP):
+$(TOREE_DEV_IMAGE_STAMP): Dockerfile.toree-dev
 	@docker build -t $(TOREE_DEV_IMAGE_TAG) -f Dockerfile.toree-dev \
 		--build-arg APACHE_SPARK_VERSION=$(APACHE_SPARK_VERSION) \
 		--build-arg SCALA_VERSION=$(SCALA_VERSION) \

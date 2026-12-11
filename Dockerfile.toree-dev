@@ -45,7 +45,7 @@ RUN JDK_NAME=`{ update-java-alternatives --list || true ; } | awk '{print $1}' |
     fi && \
     { update-java-alternatives --set "$JDK_NAME" || true ; } && \
     if [ "$JAVA_VERSION" = "8" ]; then WANT='version "1.8'; else WANT="version \"${JAVA_VERSION}"; fi && \
-    java -version 2>&1 | tee /dev/stderr | grep -q "$WANT"
+    java -version 2>&1 | tee /dev/stderr | grep "$WANT" > /dev/null
 
 # Installing Spark3
 RUN if [ "$SCALA_VERSION" = "2.13" ]; then APACHE_SPARK_CUSTOM_NAME=hadoop3-scala2.13; else APACHE_SPARK_CUSTOM_NAME=hadoop3; fi && \

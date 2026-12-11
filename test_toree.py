@@ -161,6 +161,8 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
 
     def test_runs_on_the_expected_java(self):
         '''Asserts the kernel JVM is the Java version make system-test built the image for'''
+        self.assertIn('EXPECTED_JAVA_VERSION', os.environ,
+                      'run through make system-test, which sets EXPECTED_JAVA_VERSION')
         expected = os.environ['EXPECTED_JAVA_VERSION']
         # Java 8 reports its specification version as 1.8
         expected = '1.8' if expected == '8' else expected
