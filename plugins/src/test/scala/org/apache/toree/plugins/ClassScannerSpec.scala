@@ -160,6 +160,17 @@ class ClassScannerSpec extends AnyFunSpec with Matchers with BeforeAndAfterEach 
         ClassScanner.scan(Seq(jar)).map(_.name) should be (Seq(classOf[TestPlugin].getName))
       }
 
+      it("should read manifest Class-Path entries as URLs") {
+        writeJar("my dep.jar", Seq(classOf[NotAPlugin]))
+        val jar = writeJar("main.jar", Seq(classOf[TestPlugin]), Some("my%20dep.jar"))
+
+        val names = ClassScanner.scan(Seq(jar)).map(_.name)
+
+        names should contain theSameElementsAs Seq(
+          classOf[TestPlugin].getName, classOf[NotAPlugin].getName
+        )
+      }
+
       it("should stop at manifest cycles written with relative parent paths") {
         writeJar("lib/a.jar", Seq(classOf[TestPlugin]), Some("../lib/b.jar"))
         val b = writeJar("lib/b.jar", Seq(classOf[NotAPlugin]), Some("../lib/a.jar"))

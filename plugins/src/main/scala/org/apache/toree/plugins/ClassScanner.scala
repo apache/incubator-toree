@@ -17,7 +17,9 @@
 package org.apache.toree.plugins
 
 import java.io.{File, FileInputStream, InputStream}
+import java.net.URI
 import java.nio.file.{Files, Path}
+import java.util.Locale
 import java.util.jar.{Attributes, JarFile}
 
 import org.objectweb.asm.{ClassReader, Opcodes}
@@ -25,6 +27,7 @@ import org.slf4j.LoggerFactory
 
 import scala.collection.JavaConverters._
 import scala.collection.mutable
+import scala.util.Try
 import scala.util.control.NonFatal
 
 /**
@@ -65,13 +68,13 @@ object ClassScanner {
     val visited = mutable.Set[File]()
     val results = Seq.newBuilder[ClassInfo]
 
-    def visit(path: File): Unit = {
-      // Normalized, so manifest entries such as ../lib/a.jar that lead back to
-      // a jar already scanned are recognized and cannot recurse forever.
-      val file = path.toPath.toAbsolutePath.normalize.toFile
-      if (visited.add(file)) {
-        try {
-          val lowerName = file.getName.toLowerCase
+    def visit(path: File): Unit =
+      try {
+        // Normalized, so manifest entries such as ../lib/a.jar that lead back
+        // to a jar already scanned are recognized and cannot recurse forever.
+        val file = path.toPath.toAbsolutePath.normalize.toFile
+        if (visited.add(file)) {
+          val lowerName = file.getName.toLowerCase(Locale.ROOT)
           if (file.isDirectory) {
             results ++= scanDirectory(file)
           } else if (file.isFile && (lowerName.endsWith(".jar") || lowerName.endsWith(".zip"))) {
@@ -79,11 +82,10 @@ object ClassScanner {
             results ++= classes
             classPath.foreach(visit)
           }
-        } catch {
-          case NonFatal(ex) => logger.error(s"Failed to read classes from $file", ex)
         }
+      } catch {
+        case NonFatal(ex) => logger.error(s"Failed to read classes from $path", ex)
       }
-    }
 
     paths.foreach(visit)
     results.result()
@@ -103,11 +105,16 @@ object ClassScanner {
         })
         .toList
 
+      // Class-Path entries are URLs relative to the jar, so my%20dep.jar
+      // names "my dep.jar". Entries that are not local files are skipped.
       val classPath = Option(jar.getManifest)
         .flatMap(m => Option(m.getMainAttributes.getValue(Attributes.Name.CLASS_PATH)))
         .toSeq
         .flatMap(_.trim.split("""\s+""").filter(_.nonEmpty))
-        .map(new File(file.getParentFile, _))
+        .flatMap(entry => Try(file.toURI.resolve(new URI(entry)))
+          .filter(_.getScheme == "file")
+          .map(new File(_))
+          .toOption)
 
       (classes, classPath)
     } finally {
