@@ -185,8 +185,9 @@ unzip -l target/scala-2.12/toree-assembly_2.12-*.jar \
 This is the search that matters most, because relocated code is invisible
 everywhere else at once — not in the dependency tree, not on the classpath, not
 in any metadata listing — while it ships and its licence still binds. It is
-also the one that was missed: four of the six entries below were added only in
-March 2026, after the first scan looked for metadata alone and found two.
+also the one that was missed: four of the coursier and jansi entries below were
+added only in March 2026, after the first scan looked for metadata alone and
+found two.
 
 Map each hit back to a project. A relocation prefix is normally the shading
 project's own package plus `shaded`, so what follows is the original package:
@@ -296,8 +297,8 @@ guessable and varies per project — `v14.0.1`, `rel/2.5.1`, `ASM_7_1`,
 constructing it, and confirm the file exists at that tag; `guava` v14.0.1,
 for instance, has `COPYING` and no `LICENSE`.
 
-Three links are deliberately left on `master` because upstream offers no usable
-tag. Do not "fix" them without checking:
+These links deliberately point at a branch rather than a tag. Do not "fix"
+them without checking:
 
 - `jupyter/jvm-repr` — the `0.1.0` tag predates the addition of the `LICENSE`
   file, so a pinned link would 404.
@@ -305,6 +306,9 @@ tag. Do not "fix" them without checking:
   the file exists only on the default branch.
 - `dirs-dev/directories-jvm` — the shaded version cannot be determined, so
   there is no tag to pin to.
+- The Jackson entries point at the `2.x` branch, as a reviewer asked in #224.
+  Tag links such as `jackson-core-2.15.2` do exist, so these can be pinned if
+  the project prefers.
 
 ### NOTICE content is reproduced, not referenced
 
@@ -317,6 +321,13 @@ To find which artifacts require this, inspect each bundled jar for
 `META-INF/NOTICE*`. Copy the bytes from the jar rather than retyping them,
 and prefer the jar's copy over the upstream repository's when they differ —
 the jar is what ships.
+
+One exception: jackson-core 2.15.2 ships `META-INF/FastDoubleParser-LICENSE`
+holding the Apache-2.0 text of fast_float, from which FastDoubleParser is
+derived, while FastDoubleParser itself is MIT. Its `FastDoubleParser-NOTICE`
+says so and cites the upstream `LICENSE`, so
+`licenses/LICENSE-FastDoubleParser.txt` is that MIT text, taken from the commit
+the notice cites.
 
 Copying by hand has corrupted these files before: a license text replaced by
 hand once carried a line wrap that split "You" across two lines. Extract with

@@ -93,7 +93,7 @@ trait Plugin {
    * Represents all public/protected methods contained by this plugin.
    *
    * Bridge methods are skipped. When a method narrows an inherited return type,
-   * as line magics do with `execute`, scalac adds a bridge that carries the same
+   * as line and cell magics do with `execute`, scalac adds a bridge that carries the same
    * annotations, so counting it would run each event handler twice.
    */
   private final lazy val allMethods: Seq[PluginMethod] =

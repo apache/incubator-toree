@@ -291,8 +291,7 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
     * the rest of the cell, so executors can instantiate them without re-running the
     * cell's body (see [[CellSplitter]]). Falls back to running the cell as-is if the
     * split definitions don't compile on their own; that first attempt runs no user
-    * code, since it holds only class and object definitions and imports. If the rest
-    * of the cell fails, the classes it moved out stay defined.
+    * code, since it holds only class and object definitions and imports.
     */
   protected def interpretCell(code: String): Results.Result =
     cellSplitter.flatMap(_.split(code)) match {

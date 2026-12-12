@@ -34,8 +34,8 @@ import scala.util.control.NonFatal
  * Class metadata read from bytecode without loading the class.
  *
  * @param name The fully-qualified class name
- * @param superClassName The fully-qualified name of the superclass, or empty
- *                       for java.lang.Object
+ * @param superClassName The fully-qualified name of the superclass; empty only
+ *                       for java.lang.Object itself, which has none
  * @param interfaces The fully-qualified names of directly implemented interfaces
  * @param isConcrete Whether the class is neither abstract nor an interface
  * @param location The jar or directory the class was found in
