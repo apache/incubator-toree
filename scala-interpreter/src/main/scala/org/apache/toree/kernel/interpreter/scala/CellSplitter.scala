@@ -97,18 +97,23 @@ class CellSplitter {
     val cellNames = others.collect { case d: MemberDef => d.name.toString }.toSet
     val imports = others.collect { case i: Import => i }
     val importsFromCell = imports.exists(i => cellNames(rootName(i.expr)))
-    val importAfterStatement =
+    // Lazy because they read source offsets, which the range check below
+    // must confirm first.
+    lazy val importAfterStatement =
       imports.exists(i => statements.exists(s => startOf(code, s) < startOf(code, i)))
 
     // Where each moved class ends, including a `;` that separates it from code
-    // on the same line, or None if something else follows it on that line.
+    // on the same line, or None if anything else follows it on that line,
+    // including a second `;`.
     def removalEnd(t: Tree): Option[Int] = {
-      val next = code.indexWhere(c => c != ' ' && c != '\t', t.pos.end)
-      if (next < 0 || code.charAt(next) == '\n' || code.charAt(next) == '\r') Some(t.pos.end)
-      else if (code.charAt(next) == ';') Some(next + 1)
+      def nextChar(from: Int) = code.indexWhere(c => c != ' ' && c != '\t', from)
+      def isAt(i: Int, c: Char) = i >= 0 && code.charAt(i) == c
+      val next = nextChar(t.pos.end)
+      if (next < 0 || isAt(next, '\n') || isAt(next, '\r')) Some(t.pos.end)
+      else if (isAt(next, ';') && !isAt(nextChar(next + 1), ';')) Some(next + 1)
       else None
     }
-    val removalEnds = classes.map(t => t -> removalEnd(t)).toMap
+    lazy val removalEnds = classes.map(t => t -> removalEnd(t)).toMap
 
     val referenced = classes.flatMap(_.collect { case Ident(name) => name.toString }).toSet
 

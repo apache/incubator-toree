@@ -148,6 +148,7 @@ class CellSplitterSpec extends AnyFunSpec with Matchers {
       it("should not split when something other than a semicolon follows a class on its line") {
         splitter.split("case class C(x: Int) /* row */; C(1).x") should be (None)
         splitter.split("case class C(x: Int) // row\nC(1).x") should be (None)
+        splitter.split("case class C(x: Int);; C(1).x") should be (None)
       }
 
       it("should split a cell written on one line") {
