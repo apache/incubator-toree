@@ -46,12 +46,14 @@ RUN JAVA_8=`update-alternatives --list java | grep java-1.8.0-openjdk` || echo $
 RUN if [ "$SCALA_VERSION" = "2.13" ]; then APACHE_SPARK_CUSTOM_NAME=hadoop3-scala2.13; else APACHE_SPARK_CUSTOM_NAME=hadoop3; fi && \
     SPARK_TGZ_NAME=spark-${APACHE_SPARK_VERSION}-bin-${APACHE_SPARK_CUSTOM_NAME} && \
     if [ ! -d "/usr/local/$SPARK_TGZ_NAME" ]; then \
-        cd /tmp ; \
-        wget -q https://www.apache.org/dyn/closer.lua/spark/spark-${APACHE_SPARK_VERSION}/${SPARK_TGZ_NAME}.tgz?action=download -O ${SPARK_TGZ_NAME}.tgz ; \
-        tar -xzf ${SPARK_TGZ_NAME}.tgz -C /usr/local ; \
+        cd /tmp && \
+        { wget -q --timeout=60 --tries=2 https://www.apache.org/dyn/closer.lua/spark/spark-${APACHE_SPARK_VERSION}/${SPARK_TGZ_NAME}.tgz?action=download -O ${SPARK_TGZ_NAME}.tgz || \
+          wget -q --timeout=60 --tries=2 https://archive.apache.org/dist/spark/spark-${APACHE_SPARK_VERSION}/${SPARK_TGZ_NAME}.tgz -O ${SPARK_TGZ_NAME}.tgz ; } && \
+        tar -xzf ${SPARK_TGZ_NAME}.tgz -C /usr/local && \
         rm ${SPARK_TGZ_NAME}.tgz ; \
-        ln -snf /usr/local/$SPARK_TGZ_NAME /usr/local/spark ; \
-    fi
+    fi && \
+    ln -snf /usr/local/$SPARK_TGZ_NAME /usr/local/spark && \
+    test -x /usr/local/spark/bin/spark-submit
 
 # R support
 RUN apt-get update && \
