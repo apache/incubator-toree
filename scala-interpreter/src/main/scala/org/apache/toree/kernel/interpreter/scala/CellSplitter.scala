@@ -38,13 +38,21 @@ import scala.util.{Try => SafeTry}
  *  - a class has the same name as something the rest of the cell defines;
  *  - the rest of the cell defines an implicit, or imports anything from its
  *    own values, either of which the classes could use without naming it;
+ *  - an import comes after a statement that stays, since moving it would put
+ *    it in scope before that statement;
+ *  - a class is followed on its line by anything but a `;`, since only a
+ *    plain separator can be removed safely with it;
  *  - a class is sealed, since its subclasses must be compiled with it;
  *  - a class is private or protected, since other REPL lines cannot see it.
- * These checks only look at names, so they also refuse some cells that would
- * be safe to split, for example a class field named like a value in the cell.
+ * These checks only look at the cell's own names, so they also refuse some
+ * cells that would be safe to split, for example a class field named like a
+ * value in the cell.
  *
- * One difference remains: if the rest of the cell fails to compile, the
- * classes have already been defined and stay defined.
+ * Two differences remain. If the rest of the cell fails to compile, the
+ * classes have already been defined and stay defined. And if the rest of the
+ * cell defines a name that hides an implicit from an earlier cell, the
+ * classes still see the earlier implicit; spotting that would need the
+ * interpreter's own scope.
  */
 class CellSplitter {
   // Separate parse-only compiler with -Yrangepos so we get start/end offsets
@@ -89,6 +97,18 @@ class CellSplitter {
     val cellNames = others.collect { case d: MemberDef => d.name.toString }.toSet
     val imports = others.collect { case i: Import => i }
     val importsFromCell = imports.exists(i => cellNames(rootName(i.expr)))
+    val importAfterStatement =
+      imports.exists(i => statements.exists(s => startOf(code, s) < startOf(code, i)))
+
+    // Where each moved class ends, including a `;` that separates it from code
+    // on the same line, or None if something else follows it on that line.
+    def removalEnd(t: Tree): Option[Int] = {
+      val next = code.indexWhere(c => c != ' ' && c != '\t', t.pos.end)
+      if (next < 0 || code.charAt(next) == '\n' || code.charAt(next) == '\r') Some(t.pos.end)
+      else if (code.charAt(next) == ';') Some(next + 1)
+      else None
+    }
+    val removalEnds = classes.map(t => t -> removalEnd(t)).toMap
 
     val referenced = classes.flatMap(_.collect { case Ident(name) => name.toString }).toSet
 
@@ -98,6 +118,8 @@ class CellSplitter {
     else if (moved.exists(d => cellNames(d.name.toString))) None
     else if (others.exists { case d: MemberDef => d.mods.isImplicit; case _ => false }) None
     else if (importsFromCell) None
+    else if (importAfterStatement) None
+    else if (removalEnds.values.exists(_.isEmpty)) None
     else if (moved.exists(_.mods.isSealed)) None
     else if (moved.exists(d => d.mods.isPrivate || d.mods.isProtected || d.mods.hasAccessBoundary)) None
     else {
@@ -112,10 +134,7 @@ class CellSplitter {
       // numbers still line up with the original cell. A `;` that ended the
       // class goes too: the REPL rejects a line that starts with one.
       val rest = classes.sortBy(start).foldRight(code) { (t, text) =>
-        val end = {
-          val next = text.indexWhere(c => c != ' ' && c != '\t', t.pos.end)
-          if (next >= 0 && text.charAt(next) == ';') next + 1 else t.pos.end
-        }
+        val end = removalEnds(t).get
         val removed = text.substring(start(t), end)
         text.substring(0, start(t)) + removed.filter(_ == '\n') + text.substring(end)
       }

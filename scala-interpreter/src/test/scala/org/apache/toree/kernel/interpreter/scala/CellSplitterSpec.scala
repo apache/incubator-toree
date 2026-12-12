@@ -134,6 +134,22 @@ class CellSplitterSpec extends AnyFunSpec with Matchers {
         splitter.split(code) should be (None)
       }
 
+      it("should not split when an import comes after a statement that stays") {
+        // Moving the import ahead would make List mean ListBuffer for xs
+        val code =
+          """val xs: scala.collection.immutable.List[Int] = List(1)
+            |import scala.collection.mutable.{ListBuffer => List}
+            |case class Row(n: Int)
+            |xs""".stripMargin
+
+        splitter.split(code) should be (None)
+      }
+
+      it("should not split when something other than a semicolon follows a class on its line") {
+        splitter.split("case class C(x: Int) /* row */; C(1).x") should be (None)
+        splitter.split("case class C(x: Int) // row\nC(1).x") should be (None)
+      }
+
       it("should split a cell written on one line") {
         val parts = splitter.split("case class C(x: Int); C(1).x").get
 

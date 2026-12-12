@@ -204,6 +204,10 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
             'result': 'List(c, b, a)'
         },
         {
+            'code': 'case class Commented(x: Int) /* note */; Commented(5).x',
+            'result': '5'
+        },
+        {
             'code': textwrap.dedent("""\
                 private class Helper(val x: Int)
                 new Helper(1).x"""),
