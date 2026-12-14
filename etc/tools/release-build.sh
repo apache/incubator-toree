@@ -363,9 +363,7 @@ if [[ "$RELEASE_PREPARE" == "true" ]]; then
         cp dist/apache-toree-bin/* dist/svn-release/$RELEASE_STAGING_FOLDER/apache-toree/
         cp dist/apache-toree-src/* dist/svn-release/$RELEASE_STAGING_FOLDER/apache-toree/
         cp dist/toree-pip/*.tar.gz dist/toree-pip/*.asc dist/toree-pip/*.sha512 dist/svn-release/$RELEASE_STAGING_FOLDER/toree-pip/
-        cp -r dist/toree-pip/toree.egg-info dist/svn-release/$RELEASE_STAGING_FOLDER/toree-pip/
         cp dist/apache-toree-pip/*.tar.gz dist/apache-toree-pip/*.asc dist/apache-toree-pip/*.sha512 dist/svn-release/$RELEASE_STAGING_FOLDER/apache-toree-pip/
-        cp -r dist/apache-toree-pip/*toree.egg-info dist/svn-release/$RELEASE_STAGING_FOLDER/apache-toree-pip/
     fi
 
     cd "$BASE_DIR" #return to base dir
