@@ -22,7 +22,7 @@ import sbtassembly.AssemblyOption
 // APACHE_SPARK_VERSION in the Makefile): scala-compiler and scala-library are
 // provided by Spark at runtime, not bundled in the assembly, so compiling with
 // a different patch release breaks the interpreter at runtime.
-lazy val scala212 = "2.12.17"
+lazy val scala212 = "2.12.18"
 lazy val scala213 = "2.13.8"
 lazy val defaultScalaVersion = sys.env.get("SCALA_VERSION") match {
   case Some("2.13") => scala213
@@ -38,7 +38,7 @@ ThisBuild / crossScalaVersions := Seq(scala212, scala213)
 ThisBuild / scalaVersion := defaultScalaVersion
 ThisBuild / Dependencies.sparkVersion := {
   val envVar = "APACHE_SPARK_VERSION"
-  val defaultVersion = "3.4.4"
+  val defaultVersion = "3.5.10"
 
   Properties.envOrNone(envVar) match {
     case None =>
@@ -49,6 +49,8 @@ ThisBuild / Dependencies.sparkVersion := {
       version
   }
 }
+// Align with the scala-collection-compat version Spark provides
+ThisBuild / dependencyOverrides += "org.scala-lang.modules" %% "scala-collection-compat" % "2.7.0"
 
 // Compiler settings
 ThisBuild / scalacOptions ++= Seq(
@@ -75,6 +77,28 @@ ThisBuild / javacOptions ++= Seq(
 ThisBuild / javaOptions ++= Seq(
   "-Xms1024M", "-Xmx4096M", "-Xss2m", "-XX:MetaspaceSize=1024M",
   "-XX:ReservedCodeCacheSize=256M", "-XX:+HeapDumpOnOutOfMemoryError"
+)
+// Forked sbt tests start local SparkContexts directly rather than via spark-submit,
+// so pass Spark 3.5's JavaModuleOptions.DEFAULT_MODULE_OPTIONS here for Java 17.
+// -XX:+IgnoreUnrecognizedVMOptions keeps the same list working on Java 8.
+ThisBuild / javaOptions ++= Seq(
+  "-XX:+IgnoreUnrecognizedVMOptions",
+  "--add-opens=java.base/java.lang=ALL-UNNAMED",
+  "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+  "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+  "--add-opens=java.base/java.io=ALL-UNNAMED",
+  "--add-opens=java.base/java.net=ALL-UNNAMED",
+  "--add-opens=java.base/java.nio=ALL-UNNAMED",
+  "--add-opens=java.base/java.util=ALL-UNNAMED",
+  "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+  "--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED",
+  "--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED",
+  "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+  "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED",
+  "--add-opens=java.base/sun.security.action=ALL-UNNAMED",
+  "--add-opens=java.base/sun.util.calendar=ALL-UNNAMED",
+  "--add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED",
+  "-Djdk.reflect.useDirectMethodHandle=false"
 )
 // Mockito's inline mock maker self-attaches through the attach API, whose native
 // library loads once per JVM; fork tests so each module mocks in its own JVM.
@@ -304,7 +328,6 @@ enablePlugins(ScalaUnidocPlugin)
 libraryDependencies ++= Dependencies.sparkAll.value
 
 assembly / assemblyShadeRules := Seq(
-  ShadeRule.rename("org.clapper.classutil.**" -> "shadeclapper.@0").inAll,
   ShadeRule.rename("org.objectweb.asm.**" -> "shadeasm.@0").inAll
 )
 

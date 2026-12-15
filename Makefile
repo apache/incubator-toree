@@ -30,11 +30,21 @@ IS_SNAPSHOT?=true
 SNAPSHOT:=-SNAPSHOT
 endif
 
-APACHE_SPARK_VERSION?=3.4.4
+APACHE_SPARK_VERSION?=3.5.10
 SCALA_VERSION?=2.12
+# JDK version installed in the system-test image
+JAVA_VERSION?=17
 IMAGE?=jupyter/all-spark-notebook:latest
 EXAMPLE_IMAGE?=apache/toree-examples
 TOREE_DEV_IMAGE?=apache/toree-dev
+# One image and stamp per Spark/Scala/Java combination, so changing a version
+# builds the matching image instead of reusing the last one built.
+TOREE_DEV_CONFIG:=spark$(APACHE_SPARK_VERSION)-scala$(SCALA_VERSION)-java$(JAVA_VERSION)
+TOREE_DEV_IMAGE_TAG:=$(TOREE_DEV_IMAGE):$(TOREE_DEV_CONFIG)
+# Java 9+ binds a bare debugger port to the container's loopback, where the
+# published port cannot reach it. Java 8 rejects the `*:` form.
+JDWP_ADDRESS:=$(if $(filter 8,$(JAVA_VERSION)),5005,*:5005)
+TOREE_DEV_IMAGE_STAMP:=.toree-dev-image-$(TOREE_DEV_CONFIG)
 GPG?=gpg
 MAVEN_GPG_PASSPHRASE?=
 BINDER_IMAGE?=apache/toree-binder
@@ -80,13 +90,14 @@ clean: clean-dist
 	-find . -name .ipynb_checkpoints  -type d -exec rm -fr {} +
 
 .clean-toree-dev-image:
-	@rm -f .toree-dev-image
-	@-docker rmi -f $(TOREE_DEV_IMAGE)
+	@rm -f $(TOREE_DEV_IMAGE_STAMP)
+	@-docker rmi -f $(TOREE_DEV_IMAGE_TAG)
 
-.toree-dev-image:
-	@docker build -t $(TOREE_DEV_IMAGE) -f Dockerfile.toree-dev \
+$(TOREE_DEV_IMAGE_STAMP): Dockerfile.toree-dev
+	@docker build -t $(TOREE_DEV_IMAGE_TAG) -f Dockerfile.toree-dev \
 		--build-arg APACHE_SPARK_VERSION=$(APACHE_SPARK_VERSION) \
 		--build-arg SCALA_VERSION=$(SCALA_VERSION) \
+		--build-arg JAVA_VERSION=$(JAVA_VERSION) \
 		.
 	touch $@
 
@@ -192,10 +203,10 @@ dist: dist/toree pip-release
 dev: DOCKER_WORKDIR=/srv/toree/etc/examples/notebooks
 dev: SUSPEND=n
 dev: DEBUG_PORT=5005
-dev: dist .toree-dev-image
+dev: dist $(TOREE_DEV_IMAGE_STAMP)
 	@$(DOCKER) \
-		-e SPARK_OPTS="--master=local[4] --driver-java-options=-agentlib:jdwp=transport=dt_socket,server=y,suspend=$(SUSPEND),address=5005" \
-		-p $(DEBUG_PORT):5005 -p 8888:8888 $(TOREE_DEV_IMAGE) \
+		-e SPARK_OPTS="--master=local[4] --driver-java-options=-agentlib:jdwp=transport=dt_socket,server=y,suspend=$(SUSPEND),address=$(JDWP_ADDRESS)" \
+		-p $(DEBUG_PORT):5005 -p 8888:8888 $(TOREE_DEV_IMAGE_TAG) \
 		bash -c "jupyter lab --debug --ip=* --no-browser"
 
 define JUPYTER_COMMAND
@@ -209,29 +220,46 @@ export JUPYTER_COMMAND
 jupyter: DOCKER_WORKDIR=/srv/toree/dist/toree-pip
 jupyter: SUSPEND=n
 jupyter: DEBUG_PORT=5005
-jupyter: .toree-dev-image pip-release
+jupyter: $(TOREE_DEV_IMAGE_STAMP) pip-release
 	@$(DOCKER) \
-		-e SPARK_OPTS="--master=local[4] --driver-java-options=-agentlib:jdwp=transport=dt_socket,server=y,suspend=$(SUSPEND),address=5005" \
-		-p $(DEBUG_PORT):5005 -p 8888:8888 $(TOREE_DEV_IMAGE) \
+		-e SPARK_OPTS="--master=local[4] --driver-java-options=-agentlib:jdwp=transport=dt_socket,server=y,suspend=$(SUSPEND),address=$(JDWP_ADDRESS)" \
+		-p $(DEBUG_PORT):5005 -p 8888:8888 $(TOREE_DEV_IMAGE_TAG) \
 		bash -c "$$JUPYTER_COMMAND"
 
 ################################################################################
 # System Tests Using Jupyter Kernel Test (https://github.com/jupyter/jupyter_kernel_test)
 ################################################################################
-system-test: pip-release .toree-dev-image
+SYSTEM_TEST_RESOURCES:=target/system-test-resources
+SYSTEM_TEST_ADDJAR_SRC:=etc/system-test/addjar/org/apache/toree/systemtest/TestClass.java
+
+# Build the %AddJar test fixture from source instead of checking in a jar
+# (ASF source releases cannot ship binaries). Target Java 8 so it loads on all supported JDKs.
+$(SYSTEM_TEST_RESOURCES)/TestJar.jar: $(SYSTEM_TEST_ADDJAR_SRC)
+	@rm -rf $(SYSTEM_TEST_RESOURCES)/classes
+	@mkdir -p $(SYSTEM_TEST_RESOURCES)/classes
+	javac -source 8 -target 8 -Xlint:-options -d $(SYSTEM_TEST_RESOURCES)/classes $<
+	jar cf $@ -C $(SYSTEM_TEST_RESOURCES)/classes .
+
+# Run against a standalone Spark master/worker instead of local mode so executors
+# live in separate JVMs; local mode shares one JVM and never exercises shipping
+# cell-defined classes to executors.
+system-test: pip-release $(TOREE_DEV_IMAGE_STAMP) $(SYSTEM_TEST_RESOURCES)/TestJar.jar
 	@echo '-- Running jupyter kernel tests'
 	@docker run -t --rm \
-		--name jupyter_kernel_tests \
 		-v `pwd`/dist/toree-pip:/srv/toree-pip \
 		-v `pwd`/test_toree.py:/srv/test_toree.py \
-		-v `pwd`/scala-interpreter/src/test/resources:/srv/system-test-resources \
+		-v `pwd`/$(SYSTEM_TEST_RESOURCES):/srv/system-test-resources \
+		-e EXPECTED_JAVA_VERSION=$(JAVA_VERSION) \
 		--user=root \
-		$(TOREE_DEV_IMAGE) \
+		$(TOREE_DEV_IMAGE_TAG) \
 		bash -c "(cd /srv/system-test-resources && python -m http.server 8000 &) && \
+		/usr/local/spark/sbin/start-master.sh --host localhost --port 7077 && \
+		SPARK_WORKER_CORES=2 SPARK_WORKER_MEMORY=1g /usr/local/spark/sbin/start-worker.sh spark://localhost:7077 && \
+		export SPARK_OPTS=\"\$$SPARK_OPTS --master spark://localhost:7077 --total-executor-cores 2 --executor-memory 512m\" && \
 		rm -rf /usr/local/share/jupyter/kernels/apache_toree_scala/ && \
 		rm -rf /usr/local/share/jupyter/kernels/toree/ && \
 		pip install /srv/toree-pip/toree*.tar.gz && jupyter toree install --interpreters=Scala && \
-		pip install nose jupyter_kernel_test && python /srv/test_toree.py"
+		pip install jupyter_kernel_test==0.7.0 && python /srv/test_toree.py"
 
 ################################################################################
 # Jars

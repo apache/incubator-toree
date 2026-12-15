@@ -14,17 +14,14 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License
  */
-package test.utils
+package org.apache.toree.systemtest;
 
-import org.clapper.classutil.FieldInfo
-import org.clapper.classutil.Modifier.Modifier
-
-case class TestFieldInfo(
-  signature: String = "",
-  descriptor: String = "",
-  exceptions: List[String] = Nil,
-  modifiers: Set[Modifier] = Set(),
-  name: String = "",
-  value: Option[Object] = None
-) extends FieldInfo
-
+/**
+ * Fixture class for the %AddJar system test, compiled into a jar by
+ * `make system-test` so no binary jar is checked into the source tree.
+ */
+public class TestClass {
+    public String sayHello(String name) {
+        return "Hello, " + name;
+    }
+}

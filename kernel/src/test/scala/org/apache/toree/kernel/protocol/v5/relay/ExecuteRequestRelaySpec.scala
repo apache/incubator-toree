@@ -86,13 +86,13 @@ class ExecuteRequestRelaySpec extends TestKit(
 
         // Send the message to the ExecuteRequestRelay
         executeRequestRelay !
-          ((executeRequest, mock[KernelMessage], mock[OutputStream]))
+          ((executeRequest, mock[KernelMessage], mock[OutputStream], mock[OutputStream]))
 
         // Expected does not actually match real return of magic, which
         // is a tuple of ExecuteReply and ExecuteResult
         val expected = new ExecuteAborted()
         interpreterActorProbe.expectMsgClass(max = Duration(5, TimeUnit.SECONDS),
-          classOf[(ExecuteRequest, KernelMessage, OutputStream)]
+          classOf[(ExecuteRequest, KernelMessage, OutputStream, OutputStream)]
         )
 
         // Reply with an error
@@ -123,13 +123,13 @@ class ExecuteRequestRelaySpec extends TestKit(
 
         // Send the message to the ExecuteRequestRelay
         executeRequestRelay !
-          ((executeRequest, mock[KernelMessage], mock[OutputStream]))
+          ((executeRequest, mock[KernelMessage], mock[OutputStream], mock[OutputStream]))
 
         // Expected does not actually match real return of magic, which
         // is a tuple of ExecuteReply and ExecuteResult
         val expected = ExecuteError("NAME", "MESSAGE", List())
         interpreterActorProbe.expectMsgClass(
-          classOf[(ExecuteRequest, KernelMessage, OutputStream)]
+          classOf[(ExecuteRequest, KernelMessage, OutputStream, OutputStream)]
         )
 
         // Reply with an error
@@ -166,13 +166,13 @@ class ExecuteRequestRelaySpec extends TestKit(
 
         // Send the message to the ExecuteRequestRelay
         executeRequestRelay !
-          ((executeRequest, mock[KernelMessage], mock[OutputStream]))
+          ((executeRequest, mock[KernelMessage], mock[OutputStream], mock[OutputStream]))
 
         // Expected does not actually match real return of interpreter, which
         // is a tuple of ExecuteReply and ExecuteResult
         interpreterActorProbe.expectMsgClass(
           MaxAkkaTestTimeout,
-          classOf[(ExecuteRequest, KernelMessage, OutputStream)]
+          classOf[(ExecuteRequest, KernelMessage, OutputStream, OutputStream)]
         )
 
         // Reply with a successful interpret

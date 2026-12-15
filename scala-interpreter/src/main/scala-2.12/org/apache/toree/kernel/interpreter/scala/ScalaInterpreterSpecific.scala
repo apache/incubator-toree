@@ -375,10 +375,10 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
       StreamState.withStreams {
         if (silent) {
           iMain.beSilentDuring {
-            iMain.interpret(code)
+            interpretCell(code)
           }
         } else {
-          iMain.interpret(code)
+          interpretCell(code)
         }
       }
     }
@@ -392,11 +392,15 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
   }
 
   private def clearLastException(): Unit = {
-    iMain.directBind(
-      ExecutionExceptionName,
-      classOf[Throwable].getName,
-      null
-    )
+    // Quiet, or the REPL echoes "lastException: Throwable = null" into the
+    // output that the next cell reads as its own.
+    iMain.beQuietDuring {
+      iMain.directBind(
+        ExecutionExceptionName,
+        classOf[Throwable].getName,
+        null
+      )
+    }
     exceptionHack.lastException = null
   }
 

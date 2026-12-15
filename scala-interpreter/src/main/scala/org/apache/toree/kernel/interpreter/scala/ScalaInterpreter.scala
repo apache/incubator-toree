@@ -280,6 +280,32 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
      if (text.nonEmpty && showOutput) Some(text.toString) else None)
   }
 
+  private lazy val cellSplitter: Option[CellSplitter] =
+    scala.util.Try(new CellSplitter).fold(ex => {
+      logger.warn("Cannot split class definitions out of cells", ex)
+      None
+    }, Some(_))
+
+  /**
+    * Compiles any top-level class definitions in a separate REPL line before running
+    * the rest of the cell, so executors can instantiate them without re-running the
+    * cell's body (see [[CellSplitter]]). Falls back to running the cell as-is if the
+    * split definitions don't compile on their own; that first attempt runs no user
+    * code, since it holds only class and object definitions and imports.
+    */
+  protected def interpretCell(code: String): Results.Result =
+    cellSplitter.flatMap(_.split(code)) match {
+      case Some(parts) =>
+        iMain.interpret(parts.definitions) match {
+          case Results.Success => iMain.interpret(parts.rest)
+          case _ =>
+            logger.debug("Class definitions did not compile on their own; interpreting the cell as written")
+            lastResultOut.reset()
+            iMain.interpret(code)
+        }
+      case None => iMain.interpret(code)
+    }
+
   protected def interpretBlock(code: String, silent: Boolean = false):
     (ToreeResults.Result, Either[ExecuteOutput, ExecuteFailure]) = {
 
@@ -331,6 +357,9 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
          val (obj, defStr, text) = prepareResult(lastOutput)
          defStr.foreach(kernel.display.content(MIMEType.PlainText, _))
          val output = interpretConstructExecuteError(text.get)
+         // interpretConstructExecuteError uses the REPL to read and reset lastException,
+         // which writes to lastResultOut; clear it so it doesn't leak into the next cell.
+         lastResultOut.reset()
          (ToreeResults.Error, Right(output))
 
        case ToreeResults.Aborted =>

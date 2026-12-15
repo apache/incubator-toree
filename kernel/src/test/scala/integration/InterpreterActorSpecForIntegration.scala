@@ -98,7 +98,7 @@ class InterpreterActorSpecForIntegration extends TestKit(
         )
 
         interpreterActor !
-          ((executeRequest, mock[KernelMessage], mock[OutputStream]))
+          ((executeRequest, mock[KernelMessage], mock[OutputStream], mock[OutputStream]))
 
         val result =
           receiveOne(MaxAkkaTestTimeout)
@@ -121,7 +121,7 @@ class InterpreterActorSpecForIntegration extends TestKit(
         )
 
         interpreterActor !
-          ((executeRequest, mock[KernelMessage], mock[OutputStream]))
+          ((executeRequest, mock[KernelMessage], mock[OutputStream], mock[OutputStream]))
 
         val result =
           receiveOne(MaxAkkaTestTimeout)

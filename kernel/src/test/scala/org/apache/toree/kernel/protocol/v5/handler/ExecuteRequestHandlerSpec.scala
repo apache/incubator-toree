@@ -91,7 +91,7 @@ class ExecuteRequestHandlerSpec extends TestKit(
    */
   def replyToHandlerWithOkAndResult() = {
     //  This stubs the behaviour of the interpreter executing code
-    val expectedClass = classOf[(ExecuteRequest, KernelMessage, OutputStream)]
+    val expectedClass = classOf[(ExecuteRequest, KernelMessage, OutputStream, OutputStream)]
     executeRequestRelayProbe.expectMsgClass(expectedClass)
     executeRequestRelayProbe.reply((
       ExecuteReplyOk(1, Some(Payloads()), Some(UserExpressions())),
@@ -101,7 +101,7 @@ class ExecuteRequestHandlerSpec extends TestKit(
   
   def replyToHandlerWithOk() = {
     //  This stubs the behaviour of the interpreter executing code
-    val expectedClass = classOf[(ExecuteRequest, KernelMessage, OutputStream)]
+    val expectedClass = classOf[(ExecuteRequest, KernelMessage, OutputStream, OutputStream)]
     executeRequestRelayProbe.expectMsgClass(expectedClass)
     executeRequestRelayProbe.reply((
       ExecuteReplyOk(1, Some(Payloads()), Some(UserExpressions())),
@@ -115,7 +115,7 @@ class ExecuteRequestHandlerSpec extends TestKit(
    */
   def replyToHandlerWithErrorAndResult() = {
     //  This stubs the behaviour of the interpreter executing code
-    val expectedClass = classOf[(ExecuteRequest, KernelMessage, OutputStream)]
+    val expectedClass = classOf[(ExecuteRequest, KernelMessage, OutputStream, OutputStream)]
     executeRequestRelayProbe.expectMsgClass(expectedClass)
     executeRequestRelayProbe.reply((
       ExecuteReplyError(1, Some(""), Some(""), Some(Nil)),
@@ -125,6 +125,19 @@ class ExecuteRequestHandlerSpec extends TestKit(
 
   describe("ExecuteRequestHandler( ActorLoader )") {
     describe("#receive( KernelMessage ) when interpreter replies") {
+
+      it("should give the interpreter a stderr stream separate from stdout") {
+        val mockErrorStream = mock[OutputStream]
+        doReturn(mockErrorStream, Nil: _*).when(mockFactoryMethods)
+          .newKernelOutputStream(org.mockito.ArgumentMatchers.eq("stderr"), anyBoolean())
+
+        handlerActor ! MockExecuteRequestKernelMessage
+
+        val (_, _, outputStream, errorStream) = executeRequestRelayProbe.expectMsgClass(
+          classOf[(ExecuteRequest, KernelMessage, OutputStream, OutputStream)])
+        errorStream should be theSameInstanceAs mockErrorStream
+        outputStream should not be theSameInstanceAs (mockErrorStream)
+      }
 
       it("should send an execute result message if the result is not empty") {
         handlerActor ! MockExecuteRequestKernelMessage
