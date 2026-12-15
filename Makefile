@@ -41,6 +41,9 @@ TOREE_DEV_IMAGE?=apache/toree-dev
 # builds the matching image instead of reusing the last one built.
 TOREE_DEV_CONFIG:=spark$(APACHE_SPARK_VERSION)-scala$(SCALA_VERSION)-java$(JAVA_VERSION)
 TOREE_DEV_IMAGE_TAG:=$(TOREE_DEV_IMAGE):$(TOREE_DEV_CONFIG)
+# Java 9+ binds a bare debugger port to the container's loopback, where the
+# published port cannot reach it. Java 8 rejects the `*:` form.
+JDWP_ADDRESS:=$(if $(filter 8,$(JAVA_VERSION)),5005,*:5005)
 TOREE_DEV_IMAGE_STAMP:=.toree-dev-image-$(TOREE_DEV_CONFIG)
 GPG?=gpg
 MAVEN_GPG_PASSPHRASE?=
@@ -202,7 +205,7 @@ dev: SUSPEND=n
 dev: DEBUG_PORT=5005
 dev: dist $(TOREE_DEV_IMAGE_STAMP)
 	@$(DOCKER) \
-		-e SPARK_OPTS="--master=local[4] --driver-java-options=-agentlib:jdwp=transport=dt_socket,server=y,suspend=$(SUSPEND),address=5005" \
+		-e SPARK_OPTS="--master=local[4] --driver-java-options=-agentlib:jdwp=transport=dt_socket,server=y,suspend=$(SUSPEND),address=$(JDWP_ADDRESS)" \
 		-p $(DEBUG_PORT):5005 -p 8888:8888 $(TOREE_DEV_IMAGE_TAG) \
 		bash -c "jupyter lab --debug --ip=* --no-browser"
 
@@ -219,7 +222,7 @@ jupyter: SUSPEND=n
 jupyter: DEBUG_PORT=5005
 jupyter: $(TOREE_DEV_IMAGE_STAMP) pip-release
 	@$(DOCKER) \
-		-e SPARK_OPTS="--master=local[4] --driver-java-options=-agentlib:jdwp=transport=dt_socket,server=y,suspend=$(SUSPEND),address=5005" \
+		-e SPARK_OPTS="--master=local[4] --driver-java-options=-agentlib:jdwp=transport=dt_socket,server=y,suspend=$(SUSPEND),address=$(JDWP_ADDRESS)" \
 		-p $(DEBUG_PORT):5005 -p 8888:8888 $(TOREE_DEV_IMAGE_TAG) \
 		bash -c "$$JUPYTER_COMMAND"
 
