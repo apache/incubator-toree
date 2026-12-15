@@ -31,7 +31,21 @@ SNAPSHOT:=-SNAPSHOT
 endif
 
 APACHE_SPARK_VERSION?=3.5.10
-SCALA_VERSION?=2.12
+# An empty APACHE_SPARK_VERSION, as a wrapper script may export, counts as unset,
+# as it does in build.sbt and etc/tools/release-build.sh.
+ifeq ($(strip $(APACHE_SPARK_VERSION)),)
+override APACHE_SPARK_VERSION:=3.5.10
+endif
+# Scala binary version. Spark 3.5 ships 2.12 (default) and 2.13; Spark 4 ships
+# 2.13 only. The exact Scala release follows from the Spark version in build.sbt.
+# An empty SCALA_VERSION, as a wrapper script may export, counts as unset.
+ifeq ($(strip $(SCALA_VERSION)),)
+ifeq ($(firstword $(subst ., ,$(APACHE_SPARK_VERSION))),3)
+override SCALA_VERSION:=2.12
+else
+override SCALA_VERSION:=2.13
+endif
+endif
 # JDK version installed in the system-test image
 JAVA_VERSION?=17
 IMAGE?=jupyter/all-spark-notebook:latest
@@ -64,6 +78,22 @@ ENV_OPTS:=APACHE_SPARK_VERSION=$(APACHE_SPARK_VERSION) SCALA_VERSION=$(SCALA_VER
 ASSEMBLY_JAR:=toree-assembly_$(SCALA_VERSION)-$(VERSION)$(SNAPSHOT).jar
 ASSEMBLY_POM:=toree-assembly_$(SCALA_VERSION)-$(VERSION)$(SNAPSHOT).pom
 
+# Make compares timestamps, not variables, so record the configuration the jars
+# are built for in a file that changes only when it does. Switching the Spark or
+# Scala version then rebuilds the jars and packages built for another one. (The
+# system-test image has one stamp per Spark/Scala/Java combination instead.) The
+# rule always runs, so the file comes back after clean, but it rewrites the file
+# only when its content changes.
+BUILD_CONFIG:=target/build-config
+BUILD_CONFIG_VALUE:=spark=$(APACHE_SPARK_VERSION) scala=$(SCALA_VERSION) version=$(VERSION)$(SNAPSHOT)
+
+.PHONY: FORCE
+$(BUILD_CONFIG): FORCE
+	@mkdir -p $(dir $@)
+	@echo '$(BUILD_CONFIG_VALUE)' | cmp -s - $@ 2>/dev/null || echo '$(BUILD_CONFIG_VALUE)' > $@
+
+.DEFAULT_GOAL := help
+
 help:
 	@echo '	'
 	@echo '	audit - run audit tools against the source code'
@@ -75,6 +105,9 @@ help:
 	@echo '	release - creates packaged distribution'
 	@echo '	dev-binder - starts a docker image with Jupyter Notebook and Toree for using with Binder'
 	@echo '	jupyter - starts a docker image with Jupyter Notebook with Toree installed'
+	@echo '	'
+	@echo '	Variables: APACHE_SPARK_VERSION (default 3.5.10), SCALA_VERSION (2.12 for'
+	@echo '	Spark 3.5, 2.13 for Spark 4), JAVA_VERSION (system-test image, default 17)'
 	@echo '	'
 
 build-info:
@@ -93,7 +126,8 @@ clean: clean-dist
 	@rm -f $(TOREE_DEV_IMAGE_STAMP)
 	@-docker rmi -f $(TOREE_DEV_IMAGE_TAG)
 
-$(TOREE_DEV_IMAGE_STAMP): Dockerfile.toree-dev
+# The image copies dist/toree and etc/kernel.json, so it depends on them too.
+$(TOREE_DEV_IMAGE_STAMP): Dockerfile.toree-dev etc/kernel.json dist/toree dist/toree/lib dist/toree/bin ${shell find ./etc/bin/*}
 	@docker build -t $(TOREE_DEV_IMAGE_TAG) -f Dockerfile.toree-dev \
 		--build-arg APACHE_SPARK_VERSION=$(APACHE_SPARK_VERSION) \
 		--build-arg SCALA_VERSION=$(SCALA_VERSION) \
@@ -121,15 +155,23 @@ target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR): VM_WORKDIR=/src/toree-kernel
 target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR): ${shell find ./*/src/main/**/*}
 target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR): ${shell find ./*/build.sbt}
 target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR): ${shell find ./project/*.scala} ${shell find ./project/*.sbt}
-target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR): dist/toree-legal project/build.properties build.sbt
+target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR): dist/toree-legal project/build.properties build.sbt $(BUILD_CONFIG)
 	$(call RUN,$(ENV_OPTS) sbt root/assembly)
+	@# sbt-assembly keeps a jar it considers up to date with its old timestamp;
+	@# touch it so the copies in dist/ follow a switch back to an earlier build.
+	@# Check first that sbt wrote the jar under the name make expects, so the
+	@# touch never creates an empty one.
+	@test -s $@ || { echo "sbt did not produce $@" >&2; exit 1; }
+	@touch $@
 
 spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR): VM_WORKDIR=/src/toree-kernel
 spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR): ${shell find ./spark-monitor-plugin/src/main/**/*}
 spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR): spark-monitor-plugin/build.sbt
 spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR): ${shell find ./project/*.scala} ${shell find ./project/*.sbt}
-spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR): dist/toree-legal project/build.properties build.sbt
+spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR): dist/toree-legal project/build.properties build.sbt $(BUILD_CONFIG)
 	$(call RUN,$(ENV_OPTS) sbt sparkMonitorPlugin/assembly)
+	@test -s $@ || { echo "sbt did not produce $@" >&2; exit 1; }
+	@touch $@
 
 build: target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR) spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR)
 
@@ -137,11 +179,13 @@ test: VM_WORKDIR=/src/toree-kernel
 test:
 	$(call RUN,$(ENV_OPTS) JAVA_OPTS="-Xmx4096M" sbt compile test)
 
-sbt-%:
+sbt-%: $(BUILD_CONFIG)
 	$(call RUN,$(ENV_OPTS) sbt $(subst sbt-,,$@) )
 
 dist/toree/lib: target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR) spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR)
 	@mkdir -p dist/toree/lib
+	@# etc/bin/run.sh starts the one toree-assembly_*.jar it finds; drop jars from other builds
+	@rm -f dist/toree/lib/toree-*.jar
 	@cp target/scala-$(SCALA_VERSION)/$(ASSEMBLY_JAR) dist/toree/lib/.
 	@cp spark-monitor-plugin/target/scala-$(SCALA_VERSION)/$(SPARK_MONITOR_JAR) dist/toree/lib/.
 
@@ -183,6 +227,8 @@ dist/toree-legal: dist/toree-legal/LICENSE dist/toree-legal/NOTICE dist/toree-le
 # the way it could in a sed replacement.
 dist/toree/$(ASSEMBLY_POM): etc/templates/toree-assembly-pom.xml DISCLAIMER
 	@mkdir -p dist/toree
+	@# drop the POM of a build for another Scala version
+	@rm -f dist/toree/toree-assembly_*.pom
 	@awk -v version='$(VERSION)$(SNAPSHOT)' -v scala_binary_version='$(SCALA_VERSION)' ' \
 		$$0 == "@DISCLAIMER@" { \
 			while ((getline line < "DISCLAIMER") > 0) { \
@@ -250,6 +296,8 @@ system-test: pip-release $(TOREE_DEV_IMAGE_STAMP) $(SYSTEM_TEST_RESOURCES)/TestJ
 		-v `pwd`/test_toree.py:/srv/test_toree.py \
 		-v `pwd`/$(SYSTEM_TEST_RESOURCES):/srv/system-test-resources \
 		-e EXPECTED_JAVA_VERSION=$(JAVA_VERSION) \
+		-e EXPECTED_SPARK_VERSION=$(APACHE_SPARK_VERSION) \
+		-e EXPECTED_SCALA_VERSION=$(SCALA_VERSION) \
 		--user=root \
 		$(TOREE_DEV_IMAGE_TAG) \
 		bash -c "(cd /srv/system-test-resources && python -m http.server 8000 &) && \
@@ -271,8 +319,9 @@ publish-jars:
 # PIP PACKAGE
 ################################################################################
 dist/toree-pip/toree-$(VERSION).tar.gz: DOCKER_WORKDIR=/srv/toree/dist/toree-pip
-dist/toree-pip/toree-$(VERSION).tar.gz: dist/toree
+dist/toree-pip/toree-$(VERSION).tar.gz: dist/toree dist/toree/lib
 	@mkdir -p dist/toree-pip
+	@rm -rf dist/toree-pip/toree
 	@cp -r dist/toree dist/toree-pip
 	@rm -f dist/toree-pip/toree/$(ASSEMBLY_POM)
 	@cp dist/toree/LICENSE dist/toree-pip/LICENSE
@@ -280,6 +329,7 @@ dist/toree-pip/toree-$(VERSION).tar.gz: dist/toree
 	@cp dist/toree/DISCLAIMER dist/toree-pip/DISCLAIMER
 	@cp dist/toree/VERSION dist/toree-pip/VERSION
 	@cp dist/toree/RELEASE_NOTES.md dist/toree-pip/RELEASE_NOTES.md
+	@rm -rf dist/toree-pip/licenses
 	@cp -R dist/toree/licenses dist/toree-pip/licenses
 	@cp -rf etc/pip_install/* dist/toree-pip/.
 	printf "__version__ = '$(BASE_VERSION)'\n" >> dist/toree-pip/toree/_version.py
@@ -290,8 +340,9 @@ dist/toree-pip/toree-$(VERSION).tar.gz: dist/toree
 	@$(DOCKER) -p 8888:8888 --user=root	$(IMAGE) bash -c 'pip install toree-$(VERSION).tar.gz && jupyter toree install'
 
 dist/apache-toree-pip/apache-toree-$(VERSION).tar.gz: DOCKER_WORKDIR=/srv/toree/dist/apache-toree-pip
-dist/apache-toree-pip/apache-toree-$(VERSION).tar.gz: dist/toree
+dist/apache-toree-pip/apache-toree-$(VERSION).tar.gz: dist/toree dist/toree/lib
 	@mkdir -p dist/apache-toree-pip
+	@rm -rf dist/apache-toree-pip/toree
 	@cp -r dist/toree dist/apache-toree-pip
 	@rm -f dist/apache-toree-pip/toree/$(ASSEMBLY_POM)
 	@cp dist/toree/LICENSE dist/apache-toree-pip/LICENSE
@@ -299,6 +350,7 @@ dist/apache-toree-pip/apache-toree-$(VERSION).tar.gz: dist/toree
 	@cp dist/toree/DISCLAIMER dist/apache-toree-pip/DISCLAIMER
 	@cp dist/toree/VERSION dist/apache-toree-pip/VERSION
 	@cp dist/toree/RELEASE_NOTES.md dist/apache-toree-pip/RELEASE_NOTES.md
+	@rm -rf dist/apache-toree-pip/licenses
 	@cp -R dist/toree/licenses dist/apache-toree-pip/licenses
 	@cp -rf etc/pip_install/* dist/apache-toree-pip/.
 	@printf "__version__ = '$(BASE_VERSION)'\n" >> dist/apache-toree-pip/toree/_version.py
@@ -343,7 +395,7 @@ publish-pip: sign-pip
 ################################################################################
 # BIN PACKAGE
 ################################################################################
-dist/apache-toree-bin/apache-toree-$(VERSION)-bin.tar.gz: dist/toree
+dist/apache-toree-bin/apache-toree-$(VERSION)-bin.tar.gz: dist/toree dist/toree/lib
 	@ln -s toree dist/apache-toree-$(VERSION)
 	@mkdir -p dist/apache-toree-bin
 	@(cd dist; tar -cvzhf apache-toree-bin/apache-toree-$(VERSION)-bin.tar.gz apache-toree-$(VERSION))

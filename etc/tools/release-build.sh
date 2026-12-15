@@ -207,8 +207,13 @@ BASE_DIR=$(pwd)
 
 # Scala binary version the assembly jar/pom are built and named for. Must
 # match the Makefile's own default, since `make clean dist release` below is
-# invoked without an explicit SCALA_VERSION override.
-SCALA_VERSION=${SCALA_VERSION:-2.12}
+# invoked without an explicit SCALA_VERSION override: 2.12 for Spark 3.x
+# (APACHE_SPARK_VERSION, default 3.5.10), 2.13 for Spark 4 and later.
+case "${APACHE_SPARK_VERSION:-3.5.10}" in
+  3.*) DEFAULT_SCALA_VERSION=2.12 ;;
+  *) DEFAULT_SCALA_VERSION=2.13 ;;
+esac
+SCALA_VERSION=${SCALA_VERSION:-$DEFAULT_SCALA_VERSION}
 
 MVN="mvn"
 

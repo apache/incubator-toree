@@ -33,6 +33,13 @@
   Define the classes in their own cell to avoid it.
 * Fix is_complete returning invalid for valid Scala 2.13 code
 * Run each magic once per call (bridge methods made line and cell magics run twice)
+* Add support for Apache Spark 4.0, 4.1, 4.2 and 4.3 (Scala 2.13, Java 17 and 21),
+  selected with APACHE_SPARK_VERSION; the build picks the Scala release that Spark
+  line ships and the Guava and Jackson versions of its newest patch release
+* Start the kernel on Java 18 and later, where the JVM refuses the security manager by
+  default; there, notebook code that calls System.exit stops the kernel. On Java 18 to 23,
+  `--driver-java-options=-Djava.security.manager=allow` in SPARK_OPTS keeps the guard
+* List each tab completion once on Scala 2.13 instead of once per overload
 
 ### Breaking Changes
 

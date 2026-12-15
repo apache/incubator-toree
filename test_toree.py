@@ -58,6 +58,11 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
     test_pager = None
 
     test_statements_execute_result = [
+        # Uses the SQL implicits Toree defines at startup. Every sample and test
+        # runs on one kernel, so keep this ahead of any sample, and any test that
+        # sorts before test_execute_result, that imports spark.implicits._, which
+        # would supply toDS itself.
+        {'code': 'Seq(1, 2, 3).toDS().count()', 'result': '3'},
         {'code': '6*7', 'result': '42'},
         {'code': 'sc.parallelize(List(1, 2, 3, 4)).map(_*2).reduce(_+_)', 'result': '20'},
         {
@@ -171,6 +176,32 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         self.assertEqual(reply['content']['status'], 'ok')
         results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
         self.assertEqual(results[-1]['content']['data']['text/plain'], expected)
+
+    def test_runs_the_requested_spark_and_scala(self):
+        '''Asserts the image runs the Spark and Scala versions make system-test was
+        asked for, and that the installed Toree was built for them'''
+        expected = {name: os.environ.get(f'EXPECTED_{name}')
+                    for name in ('SPARK_VERSION', 'SCALA_VERSION')}
+        missing = [name for name, value in expected.items() if not value]
+        self.assertEqual(missing, [], 'make system-test sets EXPECTED_SPARK_VERSION and EXPECTED_SCALA_VERSION')
+
+        self.flush_channels()
+        # The first two come from the Spark distribution in the image, the last
+        # two from the Toree build that is installed.
+        reply, output_msgs = self.execute_helper(
+            's"${spark.version} ${scala.util.Properties.versionNumberString} '
+            '${org.apache.toree.kernel.BuildInfo.sparkVersion} '
+            '${org.apache.toree.kernel.BuildInfo.scalaVersion}"')
+        self.assertEqual(reply['content']['status'], 'ok', output_msgs)
+        results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
+        spark, scala, built_spark, built_scala = \
+            results[-1]['content']['data']['text/plain'].split()
+        self.assertEqual(spark, expected['SPARK_VERSION'])
+        self.assertTrue(scala.startswith(expected['SCALA_VERSION'] + '.'), scala)
+        self.assertEqual(built_spark, expected['SPARK_VERSION'])
+        # The interpreter runs on the distribution's Scala compiler, so the
+        # Toree build must use exactly the same Scala release.
+        self.assertEqual(built_scala, scala)
 
     def test_case_class_dataset_in_one_cell(self):
         '''Asserts a case class can be defined and used in a Dataset in the same cell

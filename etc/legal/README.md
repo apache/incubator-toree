@@ -209,10 +209,17 @@ These artifacts reach the distribution this way today:
 
 - **FastDoubleParser**, **schubfach** and part of **bigint**, inside
   `jackson-core` 2.15.2 at `com/fasterxml/jackson/core/io/doubleparser/` and
-  `com/fasterxml/jackson/core/io/schubfach/`. FastDoubleParser and schubfach
-  are MIT and bigint is BSD-2-Clause, so their texts are bundled under
-  `licenses/`. jackson-core ships `META-INF/FastDoubleParser-NOTICE`, which
-  `NOTICE_extras` reproduces.
+  `com/fasterxml/jackson/core/io/schubfach/`, and inside 2.18.6 and 2.21.2
+  (Spark 4 builds) at `com/fasterxml/jackson/core/internal/shaded/fdp/` and
+  the same `schubfach` package. FastDoubleParser and schubfach are MIT and
+  bigint is BSD-2-Clause, so their texts are bundled under `licenses/`.
+  jackson-core ships `META-INF/FastDoubleParser-NOTICE`, which `NOTICE_extras`
+  reproduces; 2.18.6 and 2.21.2 ship an identical newer text, reproduced as a
+  second block. That newer notice credits fast_float under MIT and
+  fast_double_parser under BSL-1.0, where 2.15.2's credits both under
+  Apache-2.0. Both projects are multi-licensed at the commits the notices
+  cite (fast_float Apache-2.0 OR MIT, fast_double_parser Apache-2.0 OR
+  BSL-1.0), so Toree takes them under Apache-2.0 for every build.
 
 - **`org.jsoup:jsoup:1.13.1`**, inside `coursier-util` 2.0.0, relocated to
   `coursier/util/shaded/org/jsoup/`. jsoup is MIT, so the notice has to travel
@@ -324,7 +331,8 @@ the jar is what ships.
 
 One exception: jackson-core 2.15.2 ships `META-INF/FastDoubleParser-LICENSE`
 holding the Apache-2.0 text of fast_float, from which FastDoubleParser is
-derived, while FastDoubleParser itself is MIT. Its `FastDoubleParser-NOTICE`
+derived, while FastDoubleParser itself is MIT. jackson-core 2.18.6 and 2.21.2
+(Spark 4 builds) ship the same file, byte for byte. Its `FastDoubleParser-NOTICE`
 says so and cites the upstream `LICENSE`, so
 `licenses/LICENSE-FastDoubleParser.txt` is that MIT text, taken from the commit
 the notice cites.
@@ -365,13 +373,32 @@ get wrong.
 **Anything else Spark provides.** The same reasoning covers every `provided`
 dependency: on the compile classpath, not in the jar, not ours to license.
 
-## Known limitations
+## Builds covered
 
-`LICENSE_extras` is written for the Scala 2.12 build, which is what `Makefile`
-releases by default (`SCALA_VERSION?=2.12`). The 2.13 build resolves a
-different set: every cross-versioned coordinate changes, and `macro-compat`
-and `scala-java8-compat` are not bundled at all. Publishing a 2.13 binary
-distribution requires reworking these files to be version-aware.
+Each build targets one Spark release line (`APACHE_SPARK_VERSION`) and one
+Scala version (`SCALA_VERSION`), and the builds bundle slightly different
+sets. `LICENSE_extras` and `NOTICE_extras` cover all supported builds at
+once, so every distribution ships the same files:
+
+- An artifact whose name ends in `_2.12` or `_2.13` is bundled only by builds
+  for that Scala version. Scala 2.12 builds also bundle `macro-compat` and
+  `scala-java8-compat`, which 2.13 builds do not.
+- An entry marked `[Spark ...]` is bundled only by builds for those Spark
+  lines. Spark 3.5 builds bundle Guava 14.0.1. Spark 4 builds do not bundle
+  Guava, because every Spark 4 distribution ships the exact version the build
+  compiles against (see `project/SparkSupport.scala`). Each Spark line bundles
+  `jackson-core`, `jackson-databind` and `jackson-annotations` at the version
+  that line ships: 2.15.2 for 3.5, 2.18.6 for 4.0, and 2.21.2 (annotations
+  2.21) for 4.1 to 4.3. Their `LICENSE` and `NOTICE` files are identical
+  across these versions. `jackson-core` 2.18.6 and 2.21.2 relocate their
+  FastDoubleParser to `com/fasterxml/jackson/core/internal/shaded/fdp/` and
+  ship a newer `FastDoubleParser-NOTICE`, reproduced as its own block.
+- Every other entry is bundled by all builds.
+
+Run the audit above for every Spark line and Scala version, not only the
+default build. The runtime classpaths of the root and spark-monitor-plugin
+projects differ between builds only in the ways listed here; any other
+difference means these files need a new entry.
 
 ## Related tooling
 

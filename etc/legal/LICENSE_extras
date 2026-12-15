@@ -6,34 +6,55 @@ separate copyright notices and license terms. Your use of this bundled
 package is subject to the terms and conditions of the following
 licenses.
 
+Each Toree build targets one Apache Spark release line and one Scala
+version, and this file covers every supported build. An artifact whose
+name ends in _2.12 or _2.13 is bundled only by builds for that Scala
+version. An entry marked [Spark ...] is bundled only by builds for those
+Spark lines. Every other entry is bundled by all builds.
+
 ========================================================================
 Apache License 2.0
 ========================================================================
 
-   com.google.guava:guava:14.0.1 -> https://github.com/google/guava/blob/v14.0.1/COPYING
+   com.google.guava:guava:14.0.1 [Spark 3.5] -> https://github.com/google/guava/blob/v14.0.1/COPYING
    org.apache.pekko:pekko-actor_2.12:1.1.5 -> https://github.com/apache/pekko/blob/v1.1.5/legal/pekko-actor-jar-license.txt
+   org.apache.pekko:pekko-actor_2.13:1.1.5 -> https://github.com/apache/pekko/blob/v1.1.5/legal/pekko-actor-jar-license.txt
    org.apache.pekko:pekko-slf4j_2.12:1.1.5 -> https://github.com/apache/pekko/blob/v1.1.5/legal/StandardLicense.txt
-   com.fasterxml.jackson.core:jackson-core:2.15.2 -> https://github.com/FasterXML/jackson-core/blob/2.x/LICENSE
-   com.fasterxml.jackson.core:jackson-databind:2.15.2 -> https://github.com/FasterXML/jackson-databind/blob/2.x/LICENSE
-   com.fasterxml.jackson.core:jackson-annotations:2.15.2 -> https://github.com/FasterXML/jackson-annotations/blob/2.x/LICENSE
+   org.apache.pekko:pekko-slf4j_2.13:1.1.5 -> https://github.com/apache/pekko/blob/v1.1.5/legal/StandardLicense.txt
+   com.fasterxml.jackson.core:jackson-core:2.15.2 [Spark 3.5] -> https://github.com/FasterXML/jackson-core/blob/2.x/LICENSE
+   com.fasterxml.jackson.core:jackson-core:2.18.6 [Spark 4.0] -> https://github.com/FasterXML/jackson-core/blob/2.x/LICENSE
+   com.fasterxml.jackson.core:jackson-core:2.21.2 [Spark 4.1, 4.2, 4.3] -> https://github.com/FasterXML/jackson-core/blob/2.x/LICENSE
+   com.fasterxml.jackson.core:jackson-databind:2.15.2 [Spark 3.5] -> https://github.com/FasterXML/jackson-databind/blob/2.x/LICENSE
+   com.fasterxml.jackson.core:jackson-databind:2.18.6 [Spark 4.0] -> https://github.com/FasterXML/jackson-databind/blob/2.x/LICENSE
+   com.fasterxml.jackson.core:jackson-databind:2.21.2 [Spark 4.1, 4.2, 4.3] -> https://github.com/FasterXML/jackson-databind/blob/2.x/LICENSE
+   com.fasterxml.jackson.core:jackson-annotations:2.15.2 [Spark 3.5] -> https://github.com/FasterXML/jackson-annotations/blob/2.x/LICENSE
+   com.fasterxml.jackson.core:jackson-annotations:2.18.6 [Spark 4.0] -> https://github.com/FasterXML/jackson-annotations/blob/2.x/LICENSE
+   com.fasterxml.jackson.core:jackson-annotations:2.21 [Spark 4.1, 4.2, 4.3] -> https://github.com/FasterXML/jackson-annotations/blob/2.x/LICENSE
    com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.11.4 -> https://github.com/FasterXML/jackson-modules-java8/blob/2.x/LICENSE
    com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.11.4 -> https://github.com/FasterXML/jackson-modules-java8/blob/2.x/LICENSE
    com.typesafe:config:1.4.3 -> https://github.com/lightbend/config/blob/v1.4.3/LICENSE-2.0.txt
    com.typesafe.play:play-json_2.12:2.9.4 -> https://github.com/playframework/play-json/blob/2.9.4/LICENSE
+   com.typesafe.play:play-json_2.13:2.9.4 -> https://github.com/playframework/play-json/blob/2.9.4/LICENSE
    com.typesafe.play:play-functional_2.12:2.9.4 -> https://github.com/playframework/play-json/blob/2.9.4/LICENSE
+   com.typesafe.play:play-functional_2.13:2.9.4 -> https://github.com/playframework/play-json/blob/2.9.4/LICENSE
    io.get-coursier:coursier-cache_2.12:2.0.0 -> https://github.com/coursier/coursier/blob/v2.0.0/LICENSE
+   io.get-coursier:coursier-cache_2.13:2.0.0 -> https://github.com/coursier/coursier/blob/v2.0.0/LICENSE
    io.get-coursier:coursier_2.12:2.0.0 -> https://github.com/coursier/coursier/blob/v2.0.0/LICENSE
+   io.get-coursier:coursier_2.13:2.0.0 -> https://github.com/coursier/coursier/blob/v2.0.0/LICENSE
    io.get-coursier:coursier-core_2.12:2.0.0 -> https://github.com/coursier/coursier/blob/v2.0.0/LICENSE
+   io.get-coursier:coursier-core_2.13:2.0.0 -> https://github.com/coursier/coursier/blob/v2.0.0/LICENSE
    io.get-coursier:coursier-util_2.12:2.0.0 -> https://github.com/coursier/coursier/blob/v2.0.0/LICENSE
+   io.get-coursier:coursier-util_2.13:2.0.0 -> https://github.com/coursier/coursier/blob/v2.0.0/LICENSE
    io.github.alexarchambault.windows-ansi:windows-ansi:0.0.3 -> https://github.com/alexarchambault/windows-ansi/blob/v0.0.3/LICENSE
    com.chuusai:shapeless_2.12:2.3.3 -> https://github.com/milessabin/shapeless/blob/v2.3.3/LICENSE
+   com.chuusai:shapeless_2.13:2.3.3 -> https://github.com/milessabin/shapeless/blob/v2.3.3/LICENSE
    org.fusesource.jansi:jansi:1.18 -> https://github.com/fusesource/jansi/blob/jansi-project-1.18/license.txt
    org.fusesource.hawtjni:hawtjni-runtime:1.17 (Apache-2.0 OR EPL-1.0) -> https://github.com/fusesource/hawtjni/blob/hawtjni-project-1.17/license.txt
    org.springframework:spring-core:5.2.2.RELEASE -> https://github.com/spring-projects/spring-framework/blob/v5.2.2.RELEASE/LICENSE.txt
    org.springframework:spring-jcl:5.2.2.RELEASE -> https://github.com/spring-projects/spring-framework/blob/v5.2.2.RELEASE/LICENSE.txt
    org.apache.commons:commons-exec:1.3 -> https://github.com/apache/commons-exec/blob/1.3/LICENSE.txt
    org.scala-lang.modules:scala-java8-compat_2.12:1.0.2 -> https://github.com/scala/scala-java8-compat/blob/v1.0.2/LICENSE
-   fast_float and fast_double_parser (portions in FastDoubleParser, shaded into jackson-core 2.15.2) -> https://github.com/fastfloat/fast_float/blob/dc88f6f882ac7eb8ec3765f633835cb76afa0ac2/LICENSE-APACHE
+   fast_float and fast_double_parser (portions in FastDoubleParser, shaded into jackson-core 2.15.2, 2.18.6 and 2.21.2; fast_float is Apache-2.0 OR MIT and fast_double_parser is Apache-2.0 OR BSL-1.0, taken under Apache-2.0) -> https://github.com/fastfloat/fast_float/blob/dc88f6f882ac7eb8ec3765f633835cb76afa0ac2/LICENSE-APACHE
    org.typelevel:macro-compat_2.12:1.1.1 -> https://github.com/milessabin/macro-compat/blob/v1.1.1/LICENSE
 
 ========================================================================
@@ -48,10 +69,12 @@ BSD-like
 ========================================================================
 
    io.argonaut:argonaut_2.12:6.2.4 (BSD-3-Clause) -> https://github.com/argonaut-io/argonaut/blob/v6.2.4/LICENCE and licenses/LICENSE-argonaut.txt
+   io.argonaut:argonaut_2.13:6.2.4 (BSD-3-Clause) -> https://github.com/argonaut-io/argonaut/blob/v6.2.4/LICENCE and licenses/LICENSE-argonaut.txt
    com.github.alexarchambault:argonaut-shapeless_6.2_2.12:1.2.0-M12 (BSD-3-Clause) -> https://github.com/alexarchambault/argonaut-shapeless/blob/v1.2.0-M12/LICENSE and licenses/LICENSE-argonaut-shapeless.txt
+   com.github.alexarchambault:argonaut-shapeless_6.2_2.13:1.2.0-M12 (BSD-3-Clause) -> https://github.com/alexarchambault/argonaut-shapeless/blob/v1.2.0-M12/LICENSE and licenses/LICENSE-argonaut-shapeless.txt
    eu.neilalexander:jnacl:1.0.0 (BSD-2-Clause) -> https://github.com/neilalexander/jnacl/blob/v1.0/LICENSE and licenses/LICENSE-jnacl.txt
    org.ow2.asm:asm:9.9 -> https://gitlab.ow2.org/asm/asm/-/blob/ASM_9_9/LICENSE.txt and licenses/LICENSE-asm.txt
-   bigint (BSD-2-Clause, portions in FastDoubleParser, shaded into jackson-core 2.15.2) -> https://github.com/tbuktu/bigint/blob/617c8cd8a7c5e4fb4d919c6a4d11e2586107f029/LICENSE and licenses/LICENSE-bigint.txt
+   bigint (BSD-2-Clause, portions in FastDoubleParser, shaded into jackson-core 2.15.2, 2.18.6 and 2.21.2) -> https://github.com/tbuktu/bigint/blob/617c8cd8a7c5e4fb4d919c6a4d11e2586107f029/LICENSE and licenses/LICENSE-bigint.txt
    com.github.jupyter:jvm-repr:0.1.0 -> https://github.com/jupyter/jvm-repr/blob/master/LICENSE
 
 ========================================================================
@@ -61,8 +84,11 @@ MIT license
    net.sf.jopt-simple:jopt-simple:4.9 -> https://github.com/jopt-simple/jopt-simple/blob/jopt-simple-4.9/LICENSE.txt and licenses/LICENSE-jopt-simple.txt
    org.jsoup:jsoup:1.13.1 (shaded into coursier-util) -> https://github.com/jhy/jsoup/blob/jsoup-1.13.1/LICENSE and licenses/LICENSE-jsoup.txt
    com.lihaoyi:fastparse_2.12:2.3.0 (shaded into coursier-core) -> https://github.com/com-lihaoyi/fastparse/blob/master/LICENSE
+   com.lihaoyi:fastparse_2.13:2.3.0 (shaded into coursier-core) -> https://github.com/com-lihaoyi/fastparse/blob/master/LICENSE
    com.lihaoyi:geny_2.12:0.6.0 (shaded into coursier-core) -> https://github.com/com-lihaoyi/geny/blob/0.6.0/LICENSE
+   com.lihaoyi:geny_2.13:0.6.0 (shaded into coursier-core) -> https://github.com/com-lihaoyi/geny/blob/0.6.0/LICENSE
    com.lihaoyi:sourcecode_2.12:0.2.1 (shaded into coursier-core) -> https://github.com/com-lihaoyi/sourcecode/blob/0.2.1/LICENSE
+   com.lihaoyi:sourcecode_2.13:0.2.1 (shaded into coursier-core) -> https://github.com/com-lihaoyi/sourcecode/blob/0.2.1/LICENSE
    org.slf4j:slf4j-api:2.0.16 -> https://www.slf4j.org/license.html and licenses/LICENSE-slf4j.txt
-   ch.randelshofer:fastdoubleparser (shaded into jackson-core 2.15.2) -> https://github.com/wrandelshofer/FastDoubleParser/blob/522be16e145f43308c43b23094e31d5efcaa580e/LICENSE and licenses/LICENSE-FastDoubleParser.txt
-   schubfach (shaded into jackson-core 2.15.2) -> https://github.com/FasterXML/jackson-core/blob/jackson-core-2.15.2/src/main/java/com/fasterxml/jackson/core/io/schubfach/DoubleToDecimal.java and licenses/LICENSE-schubfach.txt
+   ch.randelshofer:fastdoubleparser (shaded into jackson-core 2.15.2, 2.18.6 and 2.21.2) -> https://github.com/wrandelshofer/FastDoubleParser/blob/522be16e145f43308c43b23094e31d5efcaa580e/LICENSE and licenses/LICENSE-FastDoubleParser.txt
+   schubfach (shaded into jackson-core 2.15.2, 2.18.6 and 2.21.2) -> https://github.com/FasterXML/jackson-core/blob/jackson-core-2.15.2/src/main/java/com/fasterxml/jackson/core/io/schubfach/DoubleToDecimal.java and licenses/LICENSE-schubfach.txt

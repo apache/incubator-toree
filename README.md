@@ -84,11 +84,60 @@ without the `-incubating` suffix.
 
 NOTE: `make release` uses `docker`. Please refer to `docker` installation instructions for your system.
 
+These artifacts are built with the default Spark and Scala versions (see below),
+and their names do not record the Spark line. The `toree` and `apache-toree` pip
+packages and the `toree-assembly_<SCALA_VERSION>` jar published for a release
+are therefore the Spark 3.5 build; for Spark 4, build Toree with
+`APACHE_SPARK_VERSION` set.
+
+## Choosing the Spark version
+
+Toree builds against Apache Spark 3.5.10 by default. Set `APACHE_SPARK_VERSION`
+to build against another supported release:
+
+| Spark      | Scala (`SCALA_VERSION`) | Java       |
+| ---------- | ----------------------- | ---------- |
+| 3.5.x      | 2.12 (default), 2.13    | 8, 11, 17  |
+| 4.0.x–4.3.x | 2.13                   | 17, 21     |
+
+```
+make APACHE_SPARK_VERSION=4.3.0 release
+```
+
+The Spark version also fixes the exact Scala release, the JVM bytecode target,
+and the Guava and Jackson versions: those the newest patch release of that
+Spark line ships; `project/SparkSupport.scala` lists them. A Spark version
+outside these release lines stops the build with an error. Each build targets
+one Spark release line: run it on a Spark distribution of that line. The kernel
+logs a warning at startup when the Spark line or the Scala release differs.
+
+`make` records the versions it last built with. Switching the Spark or Scala
+version rebuilds the jars and packages; switching any of the Spark, Scala or
+Java versions rebuilds the system-test image.
+
+Notes for Spark 4:
+
+- On Java 18 and later, the JVM by default no longer lets Toree install the
+  security manager that stops notebook code from calling `System.exit`. On
+  Java 17 such a call fails; on Java 21 it stops the kernel, and the kernel
+  logs a warning at startup. On Java 18 to 23, starting the driver with
+  `-Djava.security.manager=allow` (for example
+  `SPARK_OPTS="--driver-java-options=-Djava.security.manager=allow"`) keeps the
+  guard. Java 24 and later have no security manager.
+- Toree runs Spark in classic mode. Spark Connect (`spark.api.mode=connect`)
+  is not supported.
+- The legal files in `etc/legal` cover every supported build and mark what
+  only some builds bundle; `etc/legal/README.md` explains how to audit them.
+
 ## Building Individual Components
 
-`<SCALA_VERSION>` below is the Scala binary version being built against —
-`2.12` by default, or `2.13` when built with `SCALA_VERSION=2.13` (see
-`crossScalaVersions` in `build.sbt`).
+`<SCALA_VERSION>` below is the Scala binary version being built against:
+`2.12` by default for Spark 3.5, `2.13` with `SCALA_VERSION=2.13`, and always
+`2.13` for Spark 4 (see "Choosing the Spark version" above).
+
+These `sbt` commands bypass the version tracking in `make`. After building
+with `sbt` for another Spark or Scala version, run `make clean` before the next
+`make` build, or use `make sbt-assembly`, which records the versions.
 
 ### Main Toree Assembly
 To build just the main Toree assembly jar (without spark-monitor-plugin):
@@ -184,7 +233,7 @@ As it stands, we maintain several branches for legacy versions of Spark. The tab
 
 Branch                       | Apache Spark Version
 ---------------------------- | --------------------
-[master][master]             | 3.x.x
+[master][master]             | 3.5.x, 4.0.x–4.3.x
 [0.4.x][0.4.x]               | 2.x.x
 [0.1.x][0.1.x]               | 1.6+
 

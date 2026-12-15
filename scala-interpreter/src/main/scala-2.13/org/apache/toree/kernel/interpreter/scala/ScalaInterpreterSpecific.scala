@@ -309,7 +309,9 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
     logger.debug(s"Attempting code completion for ${code}")
     val result = completer.complete(code, pos)
 
-    (result.cursor, result.candidates.map(_.name))
+    // Scala 2.13 returns one candidate per overload; list each name once, as
+    // Scala 2.12 does.
+    (result.cursor, result.candidates.map(_.name).distinct)
   }
 
   /**

@@ -35,8 +35,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: [ '8', '11', '17' ]
+        spark: [ '3.5.10', '4.3.0' ]
+        java: [ '8', '11', '17', '21' ]
         scala: [ '2.12', '2.13' ]
+        # Spark 3.5 runs on Java 8, 11 and 17 with Scala 2.12 or 2.13.
+        # Spark 4 needs Java 17 or newer and ships Scala 2.13 only.
+        exclude:
+          - spark: '3.5.10'
+            java: '21'
+          - spark: '4.3.0'
+            java: '8'
+          - spark: '4.3.0'
+            java: '11'
+          - spark: '4.3.0'
+            scala: '2.12'
+        # Each earlier Spark 4 line ships its own Scala release, library
+        # versions and JVM options, so build and test it once on Java 17.
+        include:
+          - spark: '4.0.5'
+            java: '17'
+            scala: '2.13'
+          - spark: '4.1.4'
+            java: '17'
+            scala: '2.13'
+          - spark: '4.2.1'
+            java: '17'
+            scala: '2.13'
     env:
       # define Java options for both official sbt and sbt-extras
       JAVA_OPTS: -Xms2048M -Xmx2048M -Xss6M -XX:ReservedCodeCacheSize=256M -Dfile.encoding=UTF-8
@@ -60,13 +84,13 @@ jobs:
       uses: sbt/setup-sbt@ecad189dd245444b9ae0a0cd5922fd938b88906f # v1.5.12
     - name: Build
       run: |
-        make SCALA_VERSION=${{ matrix.scala }} clean release
+        make APACHE_SPARK_VERSION=${{ matrix.spark }} SCALA_VERSION=${{ matrix.scala }} clean release
     - name: Run tests
       run: |
-        make SCALA_VERSION=${{ matrix.scala }} test
+        make APACHE_SPARK_VERSION=${{ matrix.spark }} SCALA_VERSION=${{ matrix.scala }} test
     - name: Run system tests
       run: |
-        make SCALA_VERSION=${{ matrix.scala }} JAVA_VERSION=${{ matrix.java }} system-test
+        make APACHE_SPARK_VERSION=${{ matrix.spark }} SCALA_VERSION=${{ matrix.scala }} JAVA_VERSION=${{ matrix.java }} system-test
     - name: Run license audit
       run: |
-        make SCALA_VERSION=${{ matrix.scala }} audit-licenses
+        make APACHE_SPARK_VERSION=${{ matrix.spark }} SCALA_VERSION=${{ matrix.scala }} audit-licenses

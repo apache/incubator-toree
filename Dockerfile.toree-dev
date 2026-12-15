@@ -26,7 +26,7 @@ USER root
 ARG APACHE_SPARK_VERSION=3.5.10
 ARG SCALA_VERSION=2.12
 
-# JDK version for the kernel (Spark 3.5 supports 8, 11, and 17)
+# JDK version for the kernel (Spark 3.5 supports 8, 11 and 17; Spark 4 supports 17 and 21)
 ARG JAVA_VERSION=17
 
 # update-java-alternatives switches javac, jstack and the other JDK tools along
@@ -47,11 +47,16 @@ RUN JDK_NAME=`{ update-java-alternatives --list || true ; } | awk '{print $1}' |
     if [ "$JAVA_VERSION" = "8" ]; then WANT='version "1.8'; else WANT="version \"${JAVA_VERSION}"; fi && \
     java -version 2>&1 | tee /dev/stderr | grep "$WANT" > /dev/null
 
-# Installing Spark3. Chained with && so a failed or truncated download fails
+# Installing Spark. Spark 3.x publishes a separate hadoop3-scala2.13 build next to
+# the Scala 2.12 one; Spark 4 is Scala 2.13 only and publishes it as hadoop3.
+# Chained with && so a failed or truncated download fails
 # the build here instead of leaving /usr/local/spark pointing at nothing.
 # closer.lua sends us to dlcdn; when dlcdn hangs rather than refusing, it does
 # not fall back, so retry from archive.apache.org.
-RUN if [ "$SCALA_VERSION" = "2.13" ]; then APACHE_SPARK_CUSTOM_NAME=hadoop3-scala2.13; else APACHE_SPARK_CUSTOM_NAME=hadoop3; fi && \
+RUN case "$APACHE_SPARK_VERSION" in \
+        3.*) if [ "$SCALA_VERSION" = "2.13" ]; then APACHE_SPARK_CUSTOM_NAME=hadoop3-scala2.13; else APACHE_SPARK_CUSTOM_NAME=hadoop3; fi ;; \
+        *) APACHE_SPARK_CUSTOM_NAME=hadoop3 ;; \
+    esac && \
     SPARK_TGZ_NAME=spark-${APACHE_SPARK_VERSION}-bin-${APACHE_SPARK_CUSTOM_NAME} && \
     if [ ! -d "/usr/local/$SPARK_TGZ_NAME" ]; then \
         cd /tmp && \
@@ -69,6 +74,12 @@ RUN cd /opt/conda/share/jupyter/kernels/ && \
 
 ADD dist/toree /usr/local/share/jupyter/kernels/toree
 ADD etc/kernel.json /usr/local/share/jupyter/kernels/toree/kernel.json
+# Point PYTHONPATH at the py4j that this Spark distribution ships. ls fails the
+# build if the distribution has no py4j zip.
+RUN PY4J_PATH=`ls /usr/local/spark/python/lib/py4j-*-src.zip` && \
+    PY4J_ZIP=`basename "$PY4J_PATH"` && \
+    sed -i "s#py4j-[0-9.]*-src\.zip#${PY4J_ZIP}#" /usr/local/share/jupyter/kernels/toree/kernel.json && \
+    grep -qF "${PY4J_ZIP}" /usr/local/share/jupyter/kernels/toree/kernel.json
 
 # Fix permissions on /etc/jupyter as root
 USER root

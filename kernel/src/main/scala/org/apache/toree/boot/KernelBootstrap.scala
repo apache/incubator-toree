@@ -21,6 +21,7 @@ import org.apache.pekko.actor.{ActorRef, ActorSystem}
 import com.typesafe.config.Config
 import org.apache.toree.boot.layer._
 import org.apache.toree.interpreter.Interpreter
+import org.apache.toree.kernel.BuildInfo
 import org.apache.toree.kernel.api.Kernel
 import org.apache.toree.kernel.protocol.v5.KernelStatusType._
 import org.apache.toree.kernel.protocol.v5._
@@ -125,7 +126,17 @@ class KernelBootstrap(config: Config) extends LogLike {
     )
 
     logger.debug("Initializing security manager")
-    System.setSecurityManager(new KernelSecurityManager)
+    try {
+      System.setSecurityManager(new KernelSecurityManager)
+    } catch {
+      // By default Java 18 to 23 refuse to install a security manager at
+      // runtime unless the JVM starts with -Djava.security.manager=allow
+      // (JEP 411), and Java 24 disables it permanently (JEP 486). Spark 4 runs
+      // on Java 21, so start without the guard rather than fail to start.
+      case _: UnsupportedOperationException =>
+        logger.warn("This JVM does not allow a security manager, so " +
+          "System.exit from notebook code will stop the kernel")
+    }
 
     logger.debug("Running postInit for interpreters")
     interpreters foreach {_.postInit()}
@@ -178,5 +189,42 @@ class KernelBootstrap(config: Config) extends LogLike {
     logger.info("Kernel version: " + SparkKernelInfo.implementationVersion)
     logger.info("Scala version: " + SparkKernelInfo.scalaVersion)
     logger.info("ZeroMQ (JeroMQ) version: " + ZMQ.getVersionString)
+    logger.info(s"Apache Spark version: ${org.apache.spark.SPARK_VERSION} " +
+      s"(kernel built for ${BuildInfo.sparkVersion})")
+    // The Scala library on the classpath is the Spark distribution's, because
+    // the assembly does not bundle one.
+    val runtimeScala = scala.util.Properties.versionNumberString
+    logger.info(s"Scala runtime version: $runtimeScala (kernel built with ${BuildInfo.scalaVersion})")
+    (KernelBootstrap.sparkLineMismatch(BuildInfo.sparkVersion, org.apache.spark.SPARK_VERSION) ++
+      KernelBootstrap.scalaMismatch(BuildInfo.scalaVersion, runtimeScala))
+      .foreach(message => logger.warn(message))
   }
+}
+
+object KernelBootstrap {
+
+  /**
+   * A warning when the kernel runs on a different Spark release line than it
+   * was built for. Each line ships its own Scala release, and the interpreter
+   * compiles cells with the Scala compiler in the Spark distribution, so a
+   * mismatch tends to fail later inside the compiler with no hint of the cause.
+   */
+  def sparkLineMismatch(builtFor: String, running: String): Option[String] = {
+    def line(version: String) = version.split("[.-]").take(2).mkString(".")
+    if (line(builtFor) == line(running)) None
+    else Some(s"This kernel was built for Apache Spark ${line(builtFor)} but runs on " +
+      s"Spark $running. Use a Toree build for Spark ${line(running)} " +
+      "(build with APACHE_SPARK_VERSION set to this Spark version).")
+  }
+
+  /**
+   * A warning when the kernel was compiled with a different Scala release than
+   * the Spark distribution provides, for example a Scala 2.12 build on a Spark
+   * 3.5 distribution built for Scala 2.13. The interpreter uses the
+   * distribution's Scala compiler, so a mismatch fails when cells compile.
+   */
+  def scalaMismatch(builtWith: String, running: String): Option[String] =
+    if (builtWith == running) None
+    else Some(s"This kernel was built with Scala $builtWith but the Spark distribution " +
+      s"provides Scala $running. Use a Toree build for this Spark distribution's Scala version.")
 }
