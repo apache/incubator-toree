@@ -26,7 +26,11 @@
 * Replace classutil with ASM for plugin scanning (fixes magic loading on Java 17)
 * Route System.err output to the stderr stream instead of stdout
 * Fix failed cells leaking `lastException = null` into the next cell's output
-* Allow defining and using case classes with Spark in the same cell on a cluster
+* Allow defining and using case classes with Spark in the same cell on a cluster.
+  Toree compiles such a cell's classes before the rest of it. One case can
+  change a result: if the cell defines a value with the same name as an
+  implicit from an earlier cell, the classes still use the earlier implicit.
+  Define the classes in their own cell to avoid it.
 * Fix is_complete returning invalid for valid Scala 2.13 code
 * Run each magic once per call (bridge methods made line and cell magics run twice)
 

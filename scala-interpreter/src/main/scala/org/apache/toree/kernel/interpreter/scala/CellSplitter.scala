@@ -40,8 +40,9 @@ import scala.util.{Try => SafeTry}
  *    own values, either of which the classes could use without naming it;
  *  - an import comes after a statement that stays, since moving it would put
  *    it in scope before that statement;
- *  - a class is followed on its line by anything but a `;`, since only a
- *    plain separator can be removed safely with it;
+ *  - a class is followed on its line by anything but a `;`, or a second `;`
+ *    comes before the next statement, since only a single plain separator
+ *    can be removed safely with it;
  *  - a class is sealed, since its subclasses must be compiled with it;
  *  - a class is private or protected, since other REPL lines cannot see it.
  * These checks only look at the cell's own names, so they also refuse some
@@ -103,15 +104,20 @@ class CellSplitter {
       imports.exists(i => statements.exists(s => startOf(code, s) < startOf(code, i)))
 
     // Where each moved class ends, including a `;` that separates it from code
-    // on the same line, or None if anything else follows it on that line,
-    // including a second `;`.
+    // on the same line, or None if anything else follows it on that line.
+    // The REPL rejects code that starts with `;`, so any further `;` before the
+    // next statement also gives None, even across lines or inside a comment.
     def removalEnd(t: Tree): Option[Int] = {
       def nextChar(from: Int) = code.indexWhere(c => c != ' ' && c != '\t', from)
       def isAt(i: Int, c: Char) = i >= 0 && code.charAt(i) == c
+      val nextStatement = stats.map(startOf(code, _)).filter(_ >= t.pos.end).sorted.headOption
+        .getOrElse(code.length)
       val next = nextChar(t.pos.end)
-      if (next < 0 || isAt(next, '\n') || isAt(next, '\r')) Some(t.pos.end)
-      else if (isAt(next, ';') && !isAt(nextChar(next + 1), ';')) Some(next + 1)
-      else None
+      val end =
+        if (next < 0 || isAt(next, '\n') || isAt(next, '\r')) Some(t.pos.end)
+        else if (isAt(next, ';')) Some(next + 1)
+        else None
+      end.filterNot(e => code.substring(e, nextStatement).contains(';'))
     }
     lazy val removalEnds = classes.map(t => t -> removalEnd(t)).toMap
 

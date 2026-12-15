@@ -151,6 +151,12 @@ class CellSplitterSpec extends AnyFunSpec with Matchers {
         splitter.split("case class C(x: Int);; C(1).x") should be (None)
       }
 
+      it("should not split when another semicolon comes before the next statement") {
+        splitter.split("case class C(x: Int); /* row */; C(1).x") should be (None)
+        splitter.split("case class C(x: Int);\n;\nC(1).x") should be (None)
+        splitter.split("case class C(x: Int)\n;\nC(1).x") should be (None)
+      }
+
       it("should split a cell written on one line") {
         val parts = splitter.split("case class C(x: Int); C(1).x").get
 
