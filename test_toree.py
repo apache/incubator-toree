@@ -243,14 +243,23 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
                 self.assertEqual(results[-1]['content']['data']['text/plain'], sample['result'])
 
     def execute_helper(self, code, timeout=60, silent=False, store_history=True):
-        '''Overrides the jupyter kernel test execute_helper'''
-        self.kc.execute(code=code, silent=silent, store_history=store_history)
+        '''Overrides the jupyter kernel test execute_helper.
+
+        Only messages answering this request count. The suite also sends
+        kernel_info, complete and is_complete requests, whose replies and
+        busy/idle statuses can arrive late; taking one of those as this cell's
+        idle ended the wait before the cell's result arrived.'''
+        msg_id = self.kc.execute(code=code, silent=silent, store_history=store_history)
 
         reply = self.kc.get_shell_msg(timeout=timeout)
+        while reply['parent_header'].get('msg_id') != msg_id:
+            reply = self.kc.get_shell_msg(timeout=timeout)
 
         output_msgs = []
         while True:
-            msg = self.kc.iopub_channel.get_msg(timeout=0.1)
+            msg = self.kc.iopub_channel.get_msg(timeout=timeout)
+            if msg['parent_header'].get('msg_id') != msg_id:
+                continue
             if msg['msg_type'] == 'status':
                 if msg['content']['execution_state'] == 'busy':
                     continue
