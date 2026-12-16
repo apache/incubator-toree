@@ -281,7 +281,9 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
 
         output_msgs = []
         while True:
-            msg = self.kc.iopub_channel.get_msg(timeout=0.1)
+            # Wait as long as for the reply: on a busy machine the kernel can
+            # take more than a moment between the reply and the next message.
+            msg = self.kc.iopub_channel.get_msg(timeout=timeout)
             if msg['msg_type'] == 'status':
                 if msg['content']['execution_state'] == 'busy':
                     continue
