@@ -26,4 +26,9 @@ class ConditionalOutputStream(
   require(outputStream != null)
 
   override def write(b: Int): Unit = if (condition) outputStream.write(b)
+
+  // Pass a block on in one call, so that a line written at once reaches the
+  // underlying stream at once instead of byte by byte.
+  override def write(b: Array[Byte], off: Int, len: Int): Unit =
+    if (condition) outputStream.write(b, off, len)
 }
