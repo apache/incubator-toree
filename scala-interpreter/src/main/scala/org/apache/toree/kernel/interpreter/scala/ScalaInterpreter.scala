@@ -280,6 +280,32 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
      if (text.nonEmpty && showOutput) Some(text.toString) else None)
   }
 
+  private lazy val cellSplitter: Option[CellSplitter] =
+    scala.util.Try(new CellSplitter).fold(ex => {
+      logger.warn("Cannot split class definitions out of cells", ex)
+      None
+    }, Some(_))
+
+  /**
+    * Compiles any top-level class definitions in a separate REPL line before running
+    * the rest of the cell, so executors can instantiate them without re-running the
+    * cell's body (see [[CellSplitter]]). Falls back to running the cell as-is if the
+    * split definitions don't compile on their own; that first attempt runs no user
+    * code, since it holds only class and object definitions and imports.
+    */
+  protected def interpretCell(code: String): Results.Result =
+    cellSplitter.flatMap(_.split(code)) match {
+      case Some(parts) =>
+        iMain.interpret(parts.definitions) match {
+          case Results.Success => iMain.interpret(parts.rest)
+          case _ =>
+            logger.debug("Class definitions did not compile on their own; interpreting the cell as written")
+            lastResultOut.reset()
+            iMain.interpret(code)
+        }
+      case None => iMain.interpret(code)
+    }
+
   protected def interpretBlock(code: String, silent: Boolean = false):
     (ToreeResults.Result, Either[ExecuteOutput, ExecuteFailure]) = {
 
@@ -331,6 +357,9 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
          val (obj, defStr, text) = prepareResult(lastOutput)
          defStr.foreach(kernel.display.content(MIMEType.PlainText, _))
          val output = interpretConstructExecuteError(text.get)
+         // interpretConstructExecuteError uses the REPL to read and reset lastException,
+         // which writes to lastResultOut; clear it so it doesn't leak into the next cell.
+         lastResultOut.reset()
          (ToreeResults.Error, Right(output))
 
        case ToreeResults.Aborted =>
@@ -391,19 +420,24 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
    }
 
   def defineImplicits(): Unit = {
-    val code =
-      """
-        |import org.apache.spark.sql.SparkSession
-        |import org.apache.spark.sql.SQLContext
-        |import org.apache.spark.sql.SQLImplicits
-        |
-        |object implicits extends SQLImplicits with Serializable {
-        |  protected override def _sqlContext: SQLContext = SparkSession.builder.getOrCreate.sqlContext
-        |}
-        |
-        |import implicits._
-      """.stripMargin
-    doQuietly(interpret(code))
+    // Joined rather than interpolated into a stripMargin string, which would
+    // also strip any line of the definition that starts with "|".
+    val code = Seq(
+      "import org.apache.spark.sql.SparkSession",
+      "import org.apache.spark.sql.SQLContext",
+      "import org.apache.spark.sql.SQLImplicits",
+      SparkSpecific.sqlImplicitsDefinition,
+      "import implicits._"
+    ).mkString("\n")
+    // The interpreter reports compile errors only in its result, and notebooks
+    // would then lack toDS, toDF and $"col" without any other sign.
+    doQuietly(interpret(code)) match {
+      case (ToreeResults.Success, _) =>
+      case (result, output) =>
+        logger.warn(s"Could not define the Spark SQL implicits ($result); " +
+          "toDS, toDF and $\"col\" are unavailable until spark.implicits._ is imported. " +
+          ScalaInterpreter.failureDetail(output))
+    }
   }
 
   override def classLoader: ClassLoader = _runtimeClassloader
@@ -420,6 +454,18 @@ class ScalaInterpreter(private val config:Config = ConfigFactory.load) extends I
 }
 
 object ScalaInterpreter {
+
+  /**
+   * Readable detail of an interpretation that did not succeed, for logs. An
+   * aborted interpretation carries Right(null) (or, elsewhere, ExecuteAborted).
+   */
+  private[scala] def failureDetail(output: Either[ExecuteOutput, ExecuteFailure]): String =
+    output match {
+      case Right(error: ExecuteError) => s"${error.name}: ${error.value}"
+      case Right(null) | Right(_: ExecuteAborted) => "The interpretation was aborted."
+      case Right(other) => other.toString
+      case Left(out) => out.values.mkString(" ")
+    }
 
   val HigherOrderFunction: Regex = """(\w+):\s+(\(\s*.*=>\s*\w+\))(\w+)\s*.*""".r
   val NamedResult: Regex = """((val|var)\s+)?(\w+):\s+([^=]+)\s+=\s*(.*)""".r

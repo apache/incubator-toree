@@ -17,6 +17,16 @@
 # limitations under the License.
 #
 
+FWDIR="$(cd `dirname $0`/../../; pwd)"
+
+file_to_sign="${FWDIR}/$1"
+
+# Remove the previous signature first, before anything can stop this script:
+# gpg does not overwrite an existing file, so a rebuilt artifact would otherwise
+# keep the old build's .asc. A failed or skipped signing leaves no signature
+# instead of a stale one.
+rm -f "${file_to_sign}.asc"
+
 # Check if gpg is installed
 echo "GPG is ${GPG} and file is ${1}"
 which ${GPG} > /dev/null
@@ -28,12 +38,12 @@ for making your key, http://www.apache.org/dev/openpgp.html."
 	exit 1
 fi
 
-FWDIR="$(cd `dirname $0`/../../; pwd)"
-
-file_to_sign="${FWDIR}/$1"
 if [[ -f "${file_to_sign}"  ]]; then
 		echo "Generating signature and sums for ${file_to_sign}"
-		echo ${MAVEN_GPG_PASSPHRASE} | ${GPG} --passphrase-fd 0 --armor --output "${file_to_sign}.asc" --detach-sig "${file_to_sign}"
+		if ! echo ${MAVEN_GPG_PASSPHRASE} | ${GPG} --passphrase-fd 0 --armor --output "${file_to_sign}.asc" --detach-sig "${file_to_sign}"; then
+			rm -f "${file_to_sign}.asc"
+			echo "WARNING: signing ${file_to_sign} failed; no signature was written"
+		fi
 		# `gpg --print-md` embeds the absolute path passed to it and prints the
 		# digest in its own grouped/uppercase format, not the plain
 		# `sha512sum -c`-compatible format ASF release verification expects.

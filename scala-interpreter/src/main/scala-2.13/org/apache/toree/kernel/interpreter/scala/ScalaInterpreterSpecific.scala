@@ -309,7 +309,9 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
     logger.debug(s"Attempting code completion for ${code}")
     val result = completer.complete(code, pos)
 
-    (result.cursor, result.candidates.map(_.name))
+    // Scala 2.13 returns one candidate per overload; list each name once, as
+    // Scala 2.12 does.
+    (result.cursor, result.candidates.map(_.name).distinct)
   }
 
   /**
@@ -325,8 +327,8 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
       val parse = iMain.parse(code)
       parse match {
         case Left(Results.Error) => ("invalid", "")
-        case Right(_) => ("invalid", "")
-        case Left(Results.Success) =>
+        // In Scala 2.13, IMain.parse returns Right(trees) on valid input.
+        case Right(_) | Left(Results.Success) =>
           val lines = code.split("\n", -1)
           val numLines = lines.length
           // for multiline code blocks, require an empty line before executing
@@ -379,10 +381,10 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
       StreamState.withStreams {
         if (silent) {
           iMain.withoutWarnings {
-            iMain.interpret(code)
+            interpretCell(code)
           }
         } else {
-          iMain.interpret(code)
+          interpretCell(code)
         }
       }
     }
@@ -396,11 +398,15 @@ trait ScalaInterpreterSpecific extends SettingsProducerLike { this: ScalaInterpr
   }
 
   private def clearLastException(): Unit = {
-    iMain.directBind(
-      ExecutionExceptionName,
-      classOf[Throwable].getName,
-      null
-    )
+    // Quiet, or the REPL echoes "lastException: Throwable = null" into the
+    // output that the next cell reads as its own.
+    iMain.reporter.withoutPrintingResults {
+      iMain.directBind(
+        ExecutionExceptionName,
+        classOf[Throwable].getName,
+        null
+      )
+    }
     exceptionHack.lastException = null
   }
 

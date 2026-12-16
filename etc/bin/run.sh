@@ -27,6 +27,18 @@ echo "Starting Spark Kernel with SPARK_HOME=$SPARK_HOME"
 
 KERNEL_ASSEMBLY=`(cd ${PROG_HOME}/lib; ls -1 toree-assembly_*.jar;)`
 
+# The kernel runs on the Spark distribution's Scala library, so the assembly's
+# Scala binary version (its _2.12 or _2.13 suffix) must match it. With a
+# mismatch the kernel fails inside Scala before it can log anything useful.
+ASSEMBLY_SCALA=`echo "${KERNEL_ASSEMBLY}" | sed -n 's/^toree-assembly_\([0-9]*\.[0-9]*\)-.*/\1/p'`
+SPARK_SCALA=`(cd "${SPARK_HOME}/jars" 2>/dev/null && ls -1 scala-library-*.jar 2>/dev/null) | sed -n 's/^scala-library-\([0-9]*\.[0-9]*\)\..*/\1/p' | head -1`
+if [ -n "${ASSEMBLY_SCALA}" ] && [ -n "${SPARK_SCALA}" ] && [ "${ASSEMBLY_SCALA}" != "${SPARK_SCALA}" ]; then
+  echo "This Toree build is for Scala ${ASSEMBLY_SCALA}, but the Spark distribution at ${SPARK_HOME} uses Scala ${SPARK_SCALA}." >&2
+  SPARK_RELEASE=`(cd "${SPARK_HOME}/jars" 2>/dev/null && ls -1 spark-core_*.jar 2>/dev/null) | sed -n 's/^spark-core_[0-9.]*-\(.*\)\.jar$/\1/p' | head -1`
+  echo "Use a Toree build for this Spark release (build it with APACHE_SPARK_VERSION=${SPARK_RELEASE:-<your Spark version>} SCALA_VERSION=${SPARK_SCALA})." >&2
+  exit 1
+fi
+
 # disable randomized hash for string in Python 3.3+
 export PYTHONHASHSEED=0
 TOREE_ASSEMBLY=${PROG_HOME}/lib/${KERNEL_ASSEMBLY}

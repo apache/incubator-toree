@@ -77,10 +77,9 @@ what makes the audit below tractable.
 
 Most of what ships is never named in the build. Of the artifacts in the
 assembly jar, roughly three quarters arrive transitively — nobody adds
-`shapeless`, `jansi`, `spring-jcl` or the five `asm` jars to
-`libraryDependencies`; they come in behind `coursier`, `classutil` and
-`play-json`. A dependency bump therefore changes the bundled set in ways the
-diff does not show.
+`shapeless`, `jansi` or `spring-jcl` to `libraryDependencies`; they come in
+behind `coursier`, `spring-core` and `play-json`. A dependency bump therefore
+changes the bundled set in ways the diff does not show.
 
 The history bears this out: of the commits that changed
 `project/Dependencies.scala`, only about one in six also updated
@@ -144,10 +143,10 @@ shipping. Check the jar, not the graph:
 unzip -l target/scala-2.12/toree-assembly_2.12-*.jar | grep -c 'scala/xml'
 ```
 
-Note that `scala-collection-compat` and `scala-java8-compat` publish classes
-under `scala/collection/compat` and `scala/concurrent/java8`. Those *are*
-bundled and *are* separate artifacts with their own entries — finding classes
-under `scala/` in the jar does not mean the Scala distribution leaked in.
+Note that `scala-java8-compat` publishes classes under `scala/compat/java8`
+and `scala/concurrent/java8`. Those *are* bundled and *are* a separate artifact
+with its own entry — finding classes under `scala/` in the jar does not mean
+the Scala distribution leaked in.
 
 ### The jar is not the classpath either
 
@@ -186,8 +185,9 @@ unzip -l target/scala-2.12/toree-assembly_2.12-*.jar \
 This is the search that matters most, because relocated code is invisible
 everywhere else at once — not in the dependency tree, not on the classpath, not
 in any metadata listing — while it ships and its licence still binds. It is
-also the one that was missed: four of the six entries below were added only in
-March 2026, after the first scan looked for metadata alone and found two.
+also the one that was missed: four of the coursier and jansi entries below were
+added only in March 2026, after the first scan looked for metadata alone and
+found two.
 
 Map each hit back to a project. A relocation prefix is normally the shading
 project's own package plus `shaded`, so what follows is the original package:
@@ -195,7 +195,7 @@ project's own package plus `shaded`, so what follows is the original package:
 always named after the artifact — `dev.dirs:directories` ships as
 `coursier/cache/shaded/dirs/dev/dirs` — so match on the group as well.
 
-Six artifacts reach the distribution this way today:
+These artifacts reach the distribution this way today:
 
 - **`org.fusesource.hawtjni:hawtjni-runtime:1.17`**, inside `jansi` 1.18.
   Its classes ship at `org/fusesource/hawtjni/runtime/`, and the version comes
@@ -206,6 +206,20 @@ Six artifacts reach the distribution this way today:
   ASF Category B, but because the grant is a disjunction Toree takes it under
   Apache-2.0, which is why the entry sits in the Apache section with no
   bundled license copy.
+
+- **FastDoubleParser**, **schubfach** and part of **bigint**, inside
+  `jackson-core` 2.15.2 at `com/fasterxml/jackson/core/io/doubleparser/` and
+  `com/fasterxml/jackson/core/io/schubfach/`, and inside 2.18.6 and 2.21.2
+  (Spark 4 builds) at `com/fasterxml/jackson/core/internal/shaded/fdp/` and
+  the same `schubfach` package. FastDoubleParser and schubfach are MIT and
+  bigint is BSD-2-Clause, so their texts are bundled under `licenses/`.
+  jackson-core ships `META-INF/FastDoubleParser-NOTICE`, which `NOTICE_extras`
+  reproduces; 2.18.6 and 2.21.2 ship an identical newer text, reproduced as a
+  second block. That newer notice credits fast_float under MIT and
+  fast_double_parser under BSL-1.0, where 2.15.2's credits both under
+  Apache-2.0. Both projects are multi-licensed at the commits the notices
+  cite (fast_float Apache-2.0 OR MIT, fast_double_parser Apache-2.0 OR
+  BSL-1.0), so Toree takes them under Apache-2.0 for every build.
 
 - **`org.jsoup:jsoup:1.13.1`**, inside `coursier-util` 2.0.0, relocated to
   `coursier/util/shaded/org/jsoup/`. jsoup is MIT, so the notice has to travel
@@ -290,17 +304,18 @@ guessable and varies per project — `v14.0.1`, `rel/2.5.1`, `ASM_7_1`,
 constructing it, and confirm the file exists at that tag; `guava` v14.0.1,
 for instance, has `COPYING` and no `LICENSE`.
 
-Two links are deliberately left on `master` because upstream offers no usable
-tag. Do not "fix" them without checking:
+These links deliberately point at a branch rather than a tag. Do not "fix"
+them without checking:
 
-- `bmc/classutil` — no `release-1.5.1` tag exists; upstream tags stop at
-  `release-1.5.0` although 1.5.1 was published to Maven Central.
 - `jupyter/jvm-repr` — the `0.1.0` tag predates the addition of the `LICENSE`
   file, so a pinned link would 404.
 - `com-lihaoyi/fastparse` — the `2.3.0` tag carries no `LICENSE` at the root;
   the file exists only on the default branch.
 - `dirs-dev/directories-jvm` — the shaded version cannot be determined, so
   there is no tag to pin to.
+- The Jackson entries point at the `2.x` branch, as a reviewer asked in #224.
+  Tag links such as `jackson-core-2.15.2` do exist, so these can be pinned if
+  the project prefers.
 
 ### NOTICE content is reproduced, not referenced
 
@@ -314,11 +329,17 @@ To find which artifacts require this, inspect each bundled jar for
 and prefer the jar's copy over the upstream repository's when they differ —
 the jar is what ships.
 
-Copying by hand has corrupted these files before: `licenses/LICENSE-clapper.txt`
-still contains a line wrap that split "You" across two lines, introduced when
-the text was replaced by hand after classutil relicensed from BSD-3 to
-Apache-2.0. Extract with `unzip -p` or `curl`, and diff the result against
-what you commit.
+One exception: jackson-core 2.15.2 ships `META-INF/FastDoubleParser-LICENSE`
+holding the Apache-2.0 text of fast_float, from which FastDoubleParser is
+derived, while FastDoubleParser itself is MIT. jackson-core 2.18.6 and 2.21.2
+(Spark 4 builds) ship the same file, byte for byte. Its `FastDoubleParser-NOTICE`
+says so and cites the upstream `LICENSE`, so
+`licenses/LICENSE-FastDoubleParser.txt` is that MIT text, taken from the commit
+the notice cites.
+
+Copying by hand has corrupted these files before: a license text replaced by
+hand once carried a line wrap that split "You" across two lines. Extract with
+`unzip -p` or `curl`, and diff the result against what you commit.
 
 Identical and overlapping notices are deduplicated rather than repeated: the
 three Jackson artifacts ship byte-identical text and share one block, and
@@ -352,13 +373,32 @@ get wrong.
 **Anything else Spark provides.** The same reasoning covers every `provided`
 dependency: on the compile classpath, not in the jar, not ours to license.
 
-## Known limitations
+## Builds covered
 
-`LICENSE_extras` is written for the Scala 2.12 build, which is what `Makefile`
-releases by default (`SCALA_VERSION?=2.12`). The 2.13 build resolves a
-different set: every cross-versioned coordinate changes, and `macro-compat`
-and `scala-java8-compat` are not bundled at all. Publishing a 2.13 binary
-distribution requires reworking these files to be version-aware.
+Each build targets one Spark release line (`APACHE_SPARK_VERSION`) and one
+Scala version (`SCALA_VERSION`), and the builds bundle slightly different
+sets. `LICENSE_extras` and `NOTICE_extras` cover all supported builds at
+once, so every distribution ships the same files:
+
+- An artifact whose name ends in `_2.12` or `_2.13` is bundled only by builds
+  for that Scala version. Scala 2.12 builds also bundle `macro-compat` and
+  `scala-java8-compat`, which 2.13 builds do not.
+- An entry marked `[Spark ...]` is bundled only by builds for those Spark
+  lines. Spark 3.5 builds bundle Guava 14.0.1. Spark 4 builds do not bundle
+  Guava, because every Spark 4 distribution ships the exact version the build
+  compiles against (see `project/SparkSupport.scala`). Each Spark line bundles
+  `jackson-core`, `jackson-databind` and `jackson-annotations` at the version
+  that line ships: 2.15.2 for 3.5, 2.18.6 for 4.0, and 2.21.2 (annotations
+  2.21) for 4.1 to 4.3. Their `LICENSE` and `NOTICE` files are identical
+  across these versions. `jackson-core` 2.18.6 and 2.21.2 relocate their
+  FastDoubleParser to `com/fasterxml/jackson/core/internal/shaded/fdp/` and
+  ship a newer `FastDoubleParser-NOTICE`, reproduced as its own block.
+- Every other entry is bundled by all builds.
+
+Run the audit above for every Spark line and Scala version, not only the
+default build. The runtime classpaths of the root and spark-monitor-plugin
+projects differ between builds only in the ways listed here; any other
+difference means these files need a new entry.
 
 ## Related tooling
 

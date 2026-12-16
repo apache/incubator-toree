@@ -249,6 +249,14 @@ class PluginSpec extends AnyFunSpec with Matchers with OneInstancePerTest with M
           v should contain theSameElementsAs (expected(k))
         }
       }
+      it("should list a method once when it narrows an inherited method's return type") {
+        // Scala adds a bridge method with the same annotation for the
+        // inherited signature; invoking both runs the handler twice.
+        val plugin = new NarrowedResultPlugin
+
+        plugin.eventMethodMap("narrowed").map(_.method.getName) should be (Seq("handle"))
+        plugin.eventMethodMap("narrowed").map(_.method.getReturnType) should be (Seq(Void.TYPE))
+      }
     }
 
     describe("#register") {
@@ -346,4 +354,12 @@ class PluginSpec extends AnyFunSpec with Matchers with OneInstancePerTest with M
       value: T
     )(implicit typeTag: TypeTag[T]): Unit = super.register(name, value)
   }
+}
+
+trait AnyResultHandler {
+  def handle(code: String): Any
+}
+
+class NarrowedResultPlugin extends Plugin with AnyResultHandler {
+  @Event(name = "narrowed") override def handle(code: String): Unit = ()
 }

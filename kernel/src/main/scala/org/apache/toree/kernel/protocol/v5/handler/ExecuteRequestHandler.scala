@@ -66,14 +66,15 @@ class ExecuteRequestHandler(
       relayMsg(executeInputMessage, relayActor)
 
       // Construct our new set of streams
-      // TODO: Add support for error streams
-      val outputStream = kernel.factory(
+      val factory = kernel.factory(
         parentMessage = km,
         kmBuilder = skeletonBuilder
-      ).newKernelOutputStream()
+      )
+      val outputStream = factory.newKernelOutputStream()
+      val errorStream = factory.newKernelOutputStream("stderr")
       val executeFuture = ask(
         actorLoader.load(SystemActorType.ExecuteRequestRelay),
-        (executeRequest, km, outputStream)
+        (executeRequest, km, outputStream, errorStream)
       ).mapTo[(ExecuteReply, ExecuteResult)]
 
       if (!executeRequest.silent && kernel.pluginManager != null){
@@ -84,6 +85,7 @@ class ExecuteRequestHandler(
       // Flush the output stream after code execution completes to ensure
       // stream messages are sent prior to idle status messages.
       executeFuture andThen { case result =>
+        errorStream.flush()
         outputStream.flush()
         result
       } andThen {

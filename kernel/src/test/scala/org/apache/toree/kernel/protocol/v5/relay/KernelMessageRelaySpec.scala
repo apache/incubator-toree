@@ -168,6 +168,29 @@ class KernelMessageRelaySpec extends TestKit(
         }
       }
 
+      describe("for IOPub messages") {
+        it("should send them straight to the IOPub socket, in the order received") {
+          val actorLoader = mock[ActorLoader]
+          val iopubProbe = TestProbe()
+          when(actorLoader.load(SocketType.IOPub))
+            .thenReturn(system.actorSelection(iopubProbe.ref.path.toString))
+          val relay = system.actorOf(Props(
+            classOf[KernelMessageRelay], actorLoader, false,
+            Map[String, String](), Map[String, String]()
+          ))
+
+          val executeResult = outgoingKernelMessage.copy(
+            header = header.copy(msg_type = MessageType.Outgoing.ExecuteResult.toString))
+          val idle = outgoingKernelMessage.copy(
+            header = header.copy(msg_type = MessageType.Outgoing.Status.toString))
+          relay ! executeResult
+          relay ! idle
+
+          iopubProbe.expectMsg(MaxAkkaTestTimeout, executeResult)
+          iopubProbe.expectMsg(MaxAkkaTestTimeout, idle)
+        }
+      }
+
       describe("multiple messages in order"){
         it("should relay messages in the order they were received") {
           //  Setup the base actor system and the relay

@@ -18,29 +18,24 @@
 import scala.util.Properties
 import sbtassembly.AssemblyOption
 
-// Must match the Scala version of the Spark distribution built against (see
-// APACHE_SPARK_VERSION in the Makefile): scala-compiler and scala-library are
-// provided by Spark at runtime, not bundled in the assembly, so compiling with
-// a different patch release breaks the interpreter at runtime.
-lazy val scala212 = "2.12.17"
-lazy val scala213 = "2.13.8"
-lazy val defaultScalaVersion = sys.env.get("SCALA_VERSION") match {
-  case Some("2.13") => scala213
-  case _ => scala212
-}
+// The Spark version picks everything else: the Scala release (which must be the
+// exact one that Spark distribution ships, because scala-compiler and
+// scala-library come from Spark at runtime and are not bundled in the
+// assembly), the JVM target, the versions of libraries aligned with Spark, and
+// the JVM options for forked tests. See project/SparkSupport.scala.
+// SCALA_VERSION selects the Scala binary version (2.12 or 2.13) where the Spark
+// line ships more than one.
 
 // Version settings
 ThisBuild / version := Properties.envOrElse("VERSION", "0.0.0-dev") +
   (if ((ThisBuild / isSnapshot ).value) "-SNAPSHOT" else "")
 ThisBuild / isSnapshot := Properties.envOrElse("IS_SNAPSHOT","true").toBoolean
 ThisBuild / organization := "org.apache.toree.kernel"
-ThisBuild / crossScalaVersions := Seq(scala212, scala213)
-ThisBuild / scalaVersion := defaultScalaVersion
 ThisBuild / Dependencies.sparkVersion := {
   val envVar = "APACHE_SPARK_VERSION"
-  val defaultVersion = "3.4.4"
+  val defaultVersion = "3.5.10"
 
-  Properties.envOrNone(envVar) match {
+  Properties.envOrNone(envVar).map(_.trim).filter(_.nonEmpty) match {
     case None =>
       sLog.value.info(s"Using default Apache Spark version $defaultVersion!")
       defaultVersion
@@ -49,15 +44,25 @@ ThisBuild / Dependencies.sparkVersion := {
       version
   }
 }
+ThisBuild / Dependencies.sparkLine := SparkSupport.lineFor((ThisBuild / Dependencies.sparkVersion).value)
+ThisBuild / crossScalaVersions := (ThisBuild / Dependencies.sparkLine).value.scalaVersions.map(_._2)
+ThisBuild / scalaVersion :=
+  (ThisBuild / Dependencies.sparkLine).value.scalaVersionFor(sys.env.get("SCALA_VERSION").map(_.trim).filter(_.nonEmpty))
+// Spark 3.5 and 4.0 bring scala-collection-compat 2.7.0 onto the compile
+// classpath as a provided dependency; compile against the version they ship.
+// No build bundles it, and later Spark lines do not bring it at all.
+ThisBuild / dependencyOverrides += "org.scala-lang.modules" %% "scala-collection-compat" % "2.7.0"
 
 // Compiler settings
 ThisBuild / scalacOptions ++= Seq(
   "-deprecation",
   "-unchecked",
   "-feature",
-  "-language:reflectiveCalls",
-  "-target:jvm-1.8"
-)
+  "-language:reflectiveCalls"
+) ++ ((ThisBuild / Dependencies.sparkLine).value.javaRelease match {
+  case 8 => Seq("-target:jvm-1.8")
+  case release => Seq("-release", release.toString)
+})
 // Java-based options for compilation (all tasks)
 // NOTE: Providing a blank flag causes failures, only uncomment with options
 // Compile / javacOptions ++= Seq(""),
@@ -67,15 +72,21 @@ ThisBuild / javacOptions ++= Seq(
   "-Xlint:-path", // Suppress path warnings since we get tons of them
   "-Xlint:-options", // Suppress "options" warnings
   "-Xlint:-processing", // Suppress annotation processing warnings
-  "-Werror",       // Treat warnings as errors
-  "-source", "1.8",
-  "-target", "1.8"
-)
+  "-Werror"        // Treat warnings as errors
+) ++ ((ThisBuild / Dependencies.sparkLine).value.javaRelease match {
+  case 8 => Seq("-source", "1.8", "-target", "1.8")
+  case release => Seq("--release", release.toString)
+})
 // Options provided to forked JVMs through sbt, based on our .jvmopts file
 ThisBuild / javaOptions ++= Seq(
   "-Xms1024M", "-Xmx4096M", "-Xss2m", "-XX:MetaspaceSize=1024M",
   "-XX:ReservedCodeCacheSize=256M", "-XX:+HeapDumpOnOutOfMemoryError"
 )
+// Tests that start a local SparkContext run in the forked test JVM, outside
+// spark-submit, so they need the JVM options spark-submit normally adds: the
+// Spark line's JavaModuleOptions.DEFAULT_MODULE_OPTIONS. Its leading
+// -XX:+IgnoreUnrecognizedVMOptions lets older JVMs start with the same flags.
+ThisBuild / javaOptions ++= (ThisBuild / Dependencies.sparkLine).value.javaModuleOptions
 // Mockito's inline mock maker self-attaches through the attach API, whose native
 // library loads once per JVM; fork tests so each module mocks in its own JVM.
 ThisBuild / Test / fork := true
@@ -91,7 +102,9 @@ ThisBuild / libraryDependencies ++= Seq(
   Dependencies.scalaTest % "test",
   Dependencies.scalaTestMockito % "test",
   Dependencies.mockitoInline % "test",
-  Dependencies.jacksonDatabind % "test"
+  Dependencies.byteBuddy % "test",
+  Dependencies.byteBuddyAgent % "test",
+  Dependencies.jacksonDatabind.value % "test"
 )
 
 // Publish settings
@@ -304,7 +317,6 @@ enablePlugins(ScalaUnidocPlugin)
 libraryDependencies ++= Dependencies.sparkAll.value
 
 assembly / assemblyShadeRules := Seq(
-  ShadeRule.rename("org.clapper.classutil.**" -> "shadeclapper.@0").inAll,
   ShadeRule.rename("org.objectweb.asm.**" -> "shadeasm.@0").inAll
 )
 

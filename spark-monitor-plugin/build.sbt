@@ -19,7 +19,7 @@
 libraryDependencies ++= Dependencies.sparkAll.value
 libraryDependencies ++= Seq(
   Dependencies.playJson,
-  Dependencies.py4j
+  Dependencies.py4j.value
 )
 
 // Test dependencies

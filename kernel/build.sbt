@@ -15,7 +15,7 @@
  *  limitations under the License
  */
 libraryDependencies ++= Dependencies.sparkAll.value
-libraryDependencies += Dependencies.guava
+libraryDependencies += Dependencies.guava.value
 
 //
 // TEST DEPENDENCIES
