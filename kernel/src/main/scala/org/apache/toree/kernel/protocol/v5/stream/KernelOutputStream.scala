@@ -73,19 +73,19 @@ class KernelOutputStream(
    * Takes the current byte array contents in memory, packages them up into a
    * KernelMessage, and sends the message to the KernelMessageRelay.
    */
-  override def flush(): Unit = {
-    val contents = internalBytes.synchronized {
-      logger.trace("Getting content to flush")
-      val bytesToString = new String(internalBytes.toArray, EncodingType)
+  override def flush(): Unit = internalBytes.synchronized {
+    // Send while holding the lock. The auto-flush timer and the flush at the
+    // end of a cell can run at the same time; if one took the bytes and sent
+    // them after releasing the lock, the other could find nothing to send and
+    // let the cell's idle status go out before that output.
+    logger.trace("Getting content to flush")
+    val contents = new String(internalBytes.toArray, EncodingType)
 
-      // Clear the internal buffer
-      internalBytes.clear()
+    // Clear the internal buffer
+    internalBytes.clear()
 
-      // Stop the auto-flushing
-      disableAutoFlush()
-
-      bytesToString
-    }
+    // Stop the auto-flushing
+    disableAutoFlush()
 
     // Avoid building and sending a kernel message if the contents (when
     // trimmed) are empty and the flag to send anyway is disabled
@@ -127,5 +127,20 @@ class KernelOutputStream(
     enableAutoFlush()
 
     internalBytes += b.toByte
+  }
+
+  /**
+   * Adds the bytes to the end of the internal buffer in one step, so that a
+   * flush from the auto-flush timer cannot split a line written at once.
+   */
+  override def write(b: Array[Byte], off: Int, len: Int): Unit = internalBytes.synchronized {
+    if (off < 0 || len < 0 || len > b.length - off)
+      throw new IndexOutOfBoundsException(s"offset $off, length $len, array length ${b.length}")
+    if (len > 0) {
+      // Begin periodic flushing if this is a new set of bytes
+      enableAutoFlush()
+
+      internalBytes ++= b.slice(off, off + len)
+    }
   }
 }

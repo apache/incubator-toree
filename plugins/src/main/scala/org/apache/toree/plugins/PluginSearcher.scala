@@ -17,22 +17,16 @@
 package org.apache.toree.plugins
 
 import java.io.File
-import org.clapper.classutil.{ClassInfo, ClassFinder}
-import org.slf4j.LoggerFactory
 
 import scala.annotation.tailrec
-import scala.util.Try
 
 /**
  * Represents the search utility for locating plugin classes.
  */
 class PluginSearcher {
-  /** Represents logger used by plugin searcher. */
-  private val logger = LoggerFactory.getLogger(this.getClass)
-
   /** Contains all internal class information for matching plugins. */
   private lazy val internalClassInfo: Map[String, ClassInfo] =
-    loadClassMap(newClassFinder())
+    loadClassMap(classpath)
 
   /** Contains all internal plugins for the system. */
   lazy val internal: Seq[ClassInfo] = findPluginClasses(internalClassInfo).toSeq
@@ -44,40 +38,20 @@ class PluginSearcher {
    * @return An iterator over plugin class information
    */
   def search(paths: File*): Iterator[ClassInfo] = {
-    findPluginClasses(loadClassMap(newClassFinder(paths)))
+    findPluginClasses(loadClassMap(paths))
   }
 
   /**
-   * Creates a new class finder using the JVM classpath.
+   * Scans the provided paths (jars/zips/directories) for class information.
    *
-   * @return The new class finder
+   * @param paths The paths to scan
+   * @return Class information found in the given paths
    */
-  protected def newClassFinder(): ClassFinder = ClassFinder(classpath)
+  protected def loadClasses(paths: Seq[File]): Seq[ClassInfo] =
+    ClassScanner.scan(paths)
 
-  /**
-   * Creates a new class finder for the given paths.
-   *
-   * @param paths The paths within which to search for classes
-   *
-   * @return The new class finder
-   */
-  protected def newClassFinder(paths: Seq[File]): ClassFinder = ClassFinder(paths)
-
-  /**
-   * Loads all class information using the provided class finder.
-   *
-   * @param classFinder The class finder to use when loading class information
-   * @return The map of class names to class info
-   */
-  private def loadClassMap(classFinder: ClassFinder): Map[String, ClassInfo] = {
-    val tryStream = Try(classFinder.getClasses())
-    tryStream.failed.foreach(logger.error(
-      s"Failed to load class info from classpath: ${classFinder.classpath.mkString(",")}",
-      _: Throwable
-    ))
-    val stream = tryStream.getOrElse(Stream.empty)
-    ClassFinder.classInfoMap(stream.toIterator)
-  }
+  private def loadClassMap(paths: Seq[File]): Map[String, ClassInfo] =
+    loadClasses(paths).map(c => c.name -> c).toMap
 
   /**
    * Searches for classes implementing in the plugin interface, directly or

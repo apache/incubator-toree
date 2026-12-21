@@ -74,8 +74,8 @@ class InterpreterActor(
 
   override def receive: Receive = {
     case (executeRequest: ExecuteRequest, parentMessage: KernelMessage,
-      outputStream: OutputStream) =>
-      val data = (executeRequest, parentMessage, outputStream)
+      outputStream: OutputStream, errorStream: OutputStream) =>
+      val data = (executeRequest, parentMessage, outputStream, errorStream)
       (executeRequestTask ? data) recover {
         case ex: Throwable =>
           logger.error(s"Could not execute code ${executeRequest.code} because "

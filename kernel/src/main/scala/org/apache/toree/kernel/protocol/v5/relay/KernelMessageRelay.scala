@@ -97,6 +97,13 @@ case class KernelMessageRelay(
     }
 
     Try(MessageType.withName(messageTypeString)) match {
+      // IOPub messages go straight to the IOPub socket. This actor handles
+      // outgoing messages one at a time, so they leave in the order they came
+      // in; an actor per message type in between could reorder them, and send
+      // a request's idle status before its execute_result.
+      case Success(messageName) if KernelMessageRelay.IOPubMessageTypes(messageName) =>
+        logKernelMessageAction("Relaying to the IOPub socket", kernelMessage)
+        actorLoader.load(SocketType.IOPub) ! kernelMessage
       case Success(messageName) => relay(messageName, kernelMessage)
       case Failure(_)           =>
         logger.warn(s"Ignoring unknown message type: $messageTypeString")
@@ -185,5 +192,21 @@ case class KernelMessageRelay(
   override def orderedTypes(): Seq[Class[_]] = Seq(
     classOf[(Seq[_], KernelMessage)],
     classOf[KernelMessage]
+  )
+}
+
+object KernelMessageRelay {
+  /** The outgoing message types that leave the kernel through the IOPub socket. */
+  val IOPubMessageTypes: Set[MessageType] = Set(
+    MessageType.Outgoing.ExecuteResult,
+    MessageType.Outgoing.Stream,
+    MessageType.Outgoing.DisplayData,
+    MessageType.Outgoing.ClearOutput,
+    MessageType.Outgoing.ExecuteInput,
+    MessageType.Outgoing.Status,
+    MessageType.Outgoing.Error,
+    MessageType.Outgoing.CommOpen,
+    MessageType.Outgoing.CommMsg,
+    MessageType.Outgoing.CommClose
   )
 }

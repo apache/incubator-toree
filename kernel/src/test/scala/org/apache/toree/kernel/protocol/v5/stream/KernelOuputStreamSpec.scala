@@ -18,6 +18,8 @@
 package org.apache.toree.kernel.protocol.v5.stream
 
 import java.util.UUID
+import java.util.concurrent.{CountDownLatch, TimeUnit, TimeoutException}
+import java.util.concurrent.atomic.AtomicBoolean
 import org.apache.pekko.actor.{ActorSelection, ActorSystem}
 import org.apache.pekko.testkit.{TestKit, TestProbe}
 import org.apache.toree.Main
@@ -32,6 +34,10 @@ import org.apache.toree.kernel.protocol.v5.content.StreamContent
 import org.scalatest.funspec.AnyFunSpecLike
 import org.scalatest.matchers.should.Matchers
 import test.utils.MaxAkkaTestTimeout
+
+import scala.concurrent.{Await, Future}
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.duration._
 
 class KernelOuputStreamSpec
   extends TestKit(ActorSystem("KernelOutputStreamActorSystem", None, Some(Main.getClass.getClassLoader)))
@@ -157,6 +163,46 @@ class KernelOuputStreamSpec
         mockScheduledTaskManager.verifyAddTaskNotCalled()
       }
     }
+    describe("#write(Array[Byte], Int, Int)") {
+      it("should add each block whole, even while another thread flushes") {
+        val kernelOutputStream = new KernelOutputStream(
+          mockActorLoader, skeletonBuilder, mockScheduledTaskManager
+        )
+        val line = "hello, world\n"
+        val lines = 200
+
+        // Flush continually from another thread, as the auto-flush timer does
+        @volatile var writing = true
+        val flusher = Future {
+          while (writing) kernelOutputStream.flush()
+        }
+        // Each block is the middle of a larger array, as PrintStream writes it
+        val padded = s"x${line}x".getBytes
+        (1 to lines).foreach(_ => kernelOutputStream.write(padded, 1, line.length))
+        writing = false
+        Await.result(flusher, MaxAkkaTestTimeout)
+        kernelOutputStream.flush()
+
+        val texts = kernelOutputRelayProbe
+          .receiveWhile(MaxAkkaTestTimeout, 500.milliseconds) {
+            case message: KernelMessage =>
+              Json.parse(message.contentString).as[StreamContent].text
+          }
+        texts.mkString should be (line * lines)
+        all (texts.map(_.length % line.length)) should be (0)
+      }
+
+      it("should reject a part outside the array") {
+        val kernelOutputStream = new KernelOutputStream(
+          mockActorLoader, skeletonBuilder, mockScheduledTaskManager
+        )
+
+        intercept[IndexOutOfBoundsException] {
+          kernelOutputStream.write("abc".getBytes, 2, 2)
+        }
+      }
+    }
+
     describe("#flush") {
       it("should disable periodic flushing") {
         Given("a kernel output stream with a skeleton kernel builder")
@@ -275,6 +321,46 @@ class KernelOuputStreamSpec
           .receiveOne(MaxAkkaTestTimeout).asInstanceOf[KernelMessage]
         val executeResult = Json.parse(message.contentString).as[StreamContent]
         executeResult.text should be (expected)
+      }
+
+      it("should not finish while an earlier flush is still sending its output") {
+        Given("a kernel output stream whose first send blocks")
+        val firstSendStarted = new CountDownLatch(1)
+        val releaseFirstSend = new CountDownLatch(1)
+        val relaySelection =
+          system.actorSelection(kernelOutputRelayProbe.ref.path.toString)
+        val blockingLoader = new ActorLoader {
+          private val first = new AtomicBoolean(true)
+          override def load(actorEnum: Enumeration#Value): ActorSelection = {
+            if (first.getAndSet(false)) {
+              firstSendStarted.countDown()
+              releaseFirstSend.await(MaxAkkaTestTimeout.toMillis, TimeUnit.MILLISECONDS)
+            }
+            relaySelection
+          }
+        }
+        val kernelOutputStream = new KernelOutputStream(
+          blockingLoader, skeletonBuilder, mockScheduledTaskManager
+        )
+        kernelOutputStream.write("output".getBytes)
+
+        When("a second flush starts while the first is sending")
+        val firstFlush = Future { kernelOutputStream.flush() }
+        firstSendStarted.await(MaxAkkaTestTimeout.toMillis, TimeUnit.MILLISECONDS) should be (true)
+        val secondFlush = Future { kernelOutputStream.flush() }
+
+        Then("the second flush waits for the first send")
+        // Otherwise a flush at the end of a cell could return, and the cell's
+        // idle status go out, before output the timer's flush is still sending.
+        intercept[TimeoutException] {
+          Await.result(secondFlush, 500.milliseconds)
+        }
+        releaseFirstSend.countDown()
+        Await.result(firstFlush, MaxAkkaTestTimeout)
+        Await.result(secondFlush, MaxAkkaTestTimeout)
+        val message = kernelOutputRelayProbe
+          .receiveOne(MaxAkkaTestTimeout).asInstanceOf[KernelMessage]
+        Json.parse(message.contentString).as[StreamContent].text should be ("output")
       }
     }
   }

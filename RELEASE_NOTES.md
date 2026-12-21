@@ -19,6 +19,42 @@
 
 # RELEASE_NOTES
 
+## Unreleased
+
+* Upgrade to Apache Spark 3.5.10
+* Support running on Java 17
+* Replace classutil with ASM for plugin scanning (fixes magic loading on Java 17)
+* Route System.err output to the stderr stream instead of stdout
+* Fix failed cells leaking `lastException = null` into the next cell's output
+* Allow defining and using case classes with Spark in the same cell on a cluster.
+  Toree compiles such a cell's classes before the rest of it. One case can
+  change a result: if the cell defines a value with the same name as an
+  implicit from an earlier cell, the classes still use the earlier implicit.
+  Define the classes in their own cell to avoid it.
+* Fix is_complete returning invalid for valid Scala 2.13 code
+* Run each magic once per call (bridge methods made line and cell magics run twice)
+* Add support for Apache Spark 4.0, 4.1, 4.2 and 4.3 (Scala 2.13, Java 17 and 21),
+  selected with APACHE_SPARK_VERSION; the build picks the Scala release that Spark
+  line ships and the Guava and Jackson versions of its newest patch release
+* Start the kernel on Java 18 and later, where the JVM refuses the security manager by
+  default; there, notebook code that calls System.exit stops the kernel. On Java 18 to 23,
+  `--driver-java-options=-Djava.security.manager=allow` in SPARK_OPTS keeps the guard
+* List each tab completion once on Scala 2.13 instead of once per overload
+
+### Breaking Changes
+
+* `PluginSearcher.internal` and `PluginSearcher.search` return
+  `org.apache.toree.plugins.ClassInfo` instead of classutil's
+  `org.clapper.classutil.ClassInfo`, and the protected `newClassFinder`
+  methods are replaced by `loadClasses`. Code that consumed classutil types from
+  the plugin API must switch to the new type, which carries only the class name,
+  superclass, interfaces, whether it is concrete, and its location.
+* The execute request handled by `ExecuteRequestRelay`, `InterpreterActor` and
+  `ExecuteRequestTaskActor` carries a separate stderr stream:
+  `(ExecuteRequest, KernelMessage, OutputStream, OutputStream)`. Code that sends
+  the old three-element tuple to these actors directly must add the stream.
+  Jupyter clients are unaffected.
+
 ## 0.6.0-incubating (xx)
 
 * Add support to Scala 2.13

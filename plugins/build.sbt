@@ -18,7 +18,7 @@
 // Needed for type inspection
 libraryDependencies ++= Seq(
   Dependencies.scalaReflect.value,
-  Dependencies.clapper,
+  Dependencies.asm,
   Dependencies.slf4jApi,
 )
 

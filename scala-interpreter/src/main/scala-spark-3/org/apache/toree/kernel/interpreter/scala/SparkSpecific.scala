@@ -14,17 +14,20 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License
  */
-package test.utils
 
-import org.clapper.classutil.FieldInfo
-import org.clapper.classutil.Modifier.Modifier
+package org.apache.toree.kernel.interpreter.scala
 
-case class TestFieldInfo(
-  signature: String = "",
-  descriptor: String = "",
-  exceptions: List[String] = Nil,
-  modifiers: Set[Modifier] = Set(),
-  name: String = "",
-  value: Option[Object] = None
-) extends FieldInfo
+/** Spark 3 parts of the code Toree runs inside the interpreter. */
+private[scala] object SparkSpecific {
 
+  /**
+   * Defines the `implicits` object that the interpreter imports at startup to
+   * provide Spark SQL encoders and the Seq/RDD-to-Dataset conversions. Spark
+   * 3's SQLImplicits builds Datasets through an SQLContext.
+   */
+  val sqlImplicitsDefinition: String =
+    """object implicits extends org.apache.spark.sql.SQLImplicits with Serializable {
+      |  protected override def _sqlContext: org.apache.spark.sql.SQLContext =
+      |    org.apache.spark.sql.SparkSession.builder.getOrCreate.sqlContext
+      |}""".stripMargin
+}

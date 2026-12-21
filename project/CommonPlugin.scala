@@ -34,6 +34,13 @@ object CommonPlugin extends AutoPlugin {
     inConfig(IntegrationTest)(Defaults.testSettings) ++
     inConfig(SystemTest)(Defaults.testSettings) ++
     Seq(
+      // Code that differs between Spark major versions lives in
+      // src/{main,test}/scala-spark-<major>, next to sbt's own
+      // scala-<binary version> directories.
+      Compile / unmanagedSourceDirectories +=
+        (Compile / sourceDirectory).value / Dependencies.sparkLine.value.sourceDirectoryName,
+      Test / unmanagedSourceDirectories +=
+        (Test / sourceDirectory).value / Dependencies.sparkLine.value.sourceDirectoryName,
       UnitTest / testOptions := Seq(Tests.Filter(unitFilter)),
       IntegrationTest / testOptions := Seq(Tests.Filter(intFilter)),
       SystemTest / testOptions := Seq(Tests.Filter(sysFilter)),

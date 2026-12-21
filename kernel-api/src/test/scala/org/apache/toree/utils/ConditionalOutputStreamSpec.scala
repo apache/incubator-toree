@@ -87,6 +87,28 @@ class ConditionalOutputStreamSpec extends AnyFunSpec with Matchers with MockitoS
 
         verify(mockOutputStream, never()).write(any[Byte])
       }
+
+      it("should pass a block of bytes on in one call if the condition is true") {
+        val mockOutputStream = mock[OutputStream]
+        val conditionalOutputStream =
+          new ConditionalOutputStream(mockOutputStream, true)
+
+        val bytes = "hello, world".getBytes
+        conditionalOutputStream.write(bytes, 1, 4)
+
+        verify(mockOutputStream).write(bytes, 1, 4)
+        verify(mockOutputStream, never()).write(anyInt())
+      }
+
+      it("should not pass a block of bytes on if the condition is false") {
+        val mockOutputStream = mock[OutputStream]
+        val conditionalOutputStream =
+          new ConditionalOutputStream(mockOutputStream, false)
+
+        conditionalOutputStream.write("hello, world".getBytes, 0, 5)
+
+        verifyNoInteractions(mockOutputStream)
+      }
     }
   }
 }

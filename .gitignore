@@ -54,7 +54,7 @@ apache-rat-*.jar
 **.swp
 **/*ivy.xml
 .vagrant
-.toree-dev-image
+.toree-dev-image*
 .binder-image
 .ensime
 .ensime_cache/
