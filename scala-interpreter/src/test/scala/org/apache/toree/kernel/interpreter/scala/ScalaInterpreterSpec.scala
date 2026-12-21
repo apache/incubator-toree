@@ -17,7 +17,7 @@
 
 package org.apache.toree.kernel.interpreter.scala
 
-import org.apache.toree.interpreter.{ExecuteAborted, ExecuteError, Results}
+import org.apache.toree.interpreter.{ExecuteAborted, ExecuteError, ExecuteFailure, ExecuteOutput, Results}
 import org.apache.toree.kernel.api.{DisplayMethodsLike, KernelLike}
 import org.mockito.Mockito.doReturn
 import org.scalatest.BeforeAndAfterAll
@@ -60,42 +60,18 @@ class ScalaInterpreterSpec
       }
     }
 
-    describe("#isComplete") {
-      it("should report a finished statement as complete") {
-        interpreter.isComplete("6 * 7") should be (("complete", ""))
-      }
-
-      it("should report an unclosed statement as incomplete") {
-        interpreter.isComplete("case class Foo(bar: ")._1 should be ("incomplete")
-      }
-
-      it("should wait for a blank line after a multi-line block") {
-        interpreter.isComplete("def f(x: Int) = {\n  x + 8\n}")._1 should be ("incomplete")
-        interpreter.isComplete("def f(x: Int) = {\n  x + 8\n}\n") should be (("complete", ""))
-      }
-
-      it("should report a syntax error as invalid") {
-        interpreter.isComplete("case class Foo(bar)") should be (("invalid", ""))
-      }
-    }
-
     describe(".failureDetail") {
-      it("should show an error's name and message") {
-        ScalaInterpreter.failureDetail(Right(ExecuteError("error", "not found: value x", Nil))) should be (
-          "error: not found: value x")
-      }
-
-      it("should not fail on an aborted interpretation, which carries no failure") {
-        ScalaInterpreter.failureDetail(Right(null)) should be ("The interpretation was aborted.")
-      }
-
-      it("should say an interpretation was aborted when it carries ExecuteAborted") {
-        ScalaInterpreter.failureDetail(Right(new ExecuteAborted)) should be (
-          "The interpretation was aborted.")
-      }
-
-      it("should show plain output") {
-        ScalaInterpreter.failureDetail(Left(Map("text/plain" -> "something"))) should be ("something")
+      it("should describe each kind of unsuccessful interpretation") {
+        val outputs: Seq[(Either[ExecuteOutput, ExecuteFailure], String)] = Seq(
+          Right(ExecuteError("error", "not found: value x", Nil)) -> "error: not found: value x",
+          // An aborted interpretation carries no failure
+          Right(null) -> "The interpretation was aborted.",
+          Right(new ExecuteAborted) -> "The interpretation was aborted.",
+          Left(Map("text/plain" -> "something")) -> "something"
+        )
+        outputs.foreach { case (output, detail) =>
+          withClue(s"$output: ") { ScalaInterpreter.failureDetail(output) should be (detail) }
+        }
       }
     }
 

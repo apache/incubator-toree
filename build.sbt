@@ -21,8 +21,8 @@ import sbtassembly.AssemblyOption
 // The Spark version picks everything else: the Scala release (which must be the
 // exact one that Spark distribution ships, because scala-compiler and
 // scala-library come from Spark at runtime and are not bundled in the
-// assembly), the JVM target, the versions of libraries aligned with Spark, and
-// the JVM options for forked tests. See project/SparkSupport.scala.
+// assembly), the JVM target and the versions of libraries aligned with Spark.
+// See project/SparkSupport.scala.
 // SCALA_VERSION selects the Scala binary version (2.12 or 2.13) where the Spark
 // line ships more than one.
 
@@ -82,11 +82,40 @@ ThisBuild / javaOptions ++= Seq(
   "-Xms1024M", "-Xmx4096M", "-Xss2m", "-XX:MetaspaceSize=1024M",
   "-XX:ReservedCodeCacheSize=256M", "-XX:+HeapDumpOnOutOfMemoryError"
 )
-// Tests that start a local SparkContext run in the forked test JVM, outside
-// spark-submit, so they need the JVM options spark-submit normally adds: the
-// Spark line's JavaModuleOptions.DEFAULT_MODULE_OPTIONS. Its leading
-// -XX:+IgnoreUnrecognizedVMOptions lets older JVMs start with the same flags.
-ThisBuild / javaOptions ++= (ThisBuild / Dependencies.sparkLine).value.javaModuleOptions
+// Forked sbt tests start local SparkContexts directly rather than via spark-submit,
+// so pass the options of JavaModuleOptions.DEFAULT_MODULE_OPTIONS here: the union
+// of Spark 3.5's and Spark 4's lists. A test JVM may get an option its Spark
+// line does not set, such as the netty ones on Spark 3.5; none of them changes
+// what the tests check. -XX:+IgnoreUnrecognizedVMOptions keeps the same list
+// working on Java 8 and on JVMs that lack the newer flags.
+ThisBuild / javaOptions ++= Seq(
+  "-XX:+IgnoreUnrecognizedVMOptions",
+  "--add-opens=java.base/java.lang=ALL-UNNAMED",
+  "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+  "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED",
+  "--add-opens=java.base/java.io=ALL-UNNAMED",
+  "--add-opens=java.base/java.net=ALL-UNNAMED",
+  "--add-opens=java.base/java.nio=ALL-UNNAMED",
+  "--add-opens=java.base/java.util=ALL-UNNAMED",
+  "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED",
+  "--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED",
+  "--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED",
+  "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+  "--add-opens=java.base/sun.nio.cs=ALL-UNNAMED",
+  "--add-opens=java.base/sun.security.action=ALL-UNNAMED",
+  "--add-opens=java.base/sun.util.calendar=ALL-UNNAMED",
+  "--add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED",
+  "-Djdk.reflect.useDirectMethodHandle=false",
+  "-Dio.netty.tryReflectionSetAccessible=true",
+  "-Dio.netty.allocator.type=pooled",
+  "-Dio.netty.handler.ssl.defaultEndpointVerificationAlgorithm=NONE",
+  "--sun-misc-unsafe-memory-access=allow",
+  "--enable-native-access=ALL-UNNAMED"
+) ++ (
+  // Java 11 has no vector module and does not start with it; Spark 4 needs Java 17.
+  if ((ThisBuild / Dependencies.sparkLine).value.major >= 4) Seq("--add-modules=jdk.incubator.vector")
+  else Nil
+)
 // Mockito's inline mock maker self-attaches through the attach API, whose native
 // library loads once per JVM; fork tests so each module mocks in its own JVM.
 ThisBuild / Test / fork := true

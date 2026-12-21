@@ -23,19 +23,15 @@ import org.scalatest.matchers.should.Matchers
 class KernelBootstrapSpec extends AnyFunSpec with Matchers {
   describe("KernelBootstrap") {
     describe("#sparkLineMismatch") {
-      it("should accept another patch release of the same Spark line") {
-        KernelBootstrap.sparkLineMismatch("4.3.0", "4.3.1") should be (None)
-        KernelBootstrap.sparkLineMismatch("3.5.10", "3.5.2") should be (None)
-      }
-
-      it("should accept a vendor build of the same Spark line") {
-        KernelBootstrap.sparkLineMismatch("3.5.10", "3.5.2-amzn-0") should be (None)
+      it("should accept another release or a vendor build of the same Spark line") {
+        Seq("4.3.0" -> "4.3.1", "3.5.10" -> "3.5.2", "3.5.10" -> "3.5.2-amzn-0").foreach {
+          case (builtFor, running) => KernelBootstrap.sparkLineMismatch(builtFor, running) should be (None)
+        }
       }
 
       it("should warn about a different Spark release line") {
-        val warning = KernelBootstrap.sparkLineMismatch("4.3.0", "4.0.5")
-        warning.get should include ("built for Apache Spark 4.3")
-        warning.get should include ("runs on Spark 4.0.5")
+        KernelBootstrap.sparkLineMismatch("4.3.0", "4.0.5").get should include (
+          "built for Apache Spark 4.3 but runs on Spark 4.0.5")
         KernelBootstrap.sparkLineMismatch("3.5.10", "4.0.0") should not be (None)
       }
     }

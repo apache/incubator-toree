@@ -164,20 +164,7 @@ class KernelOuputStreamSpec
       }
     }
     describe("#write(Array[Byte], Int, Int)") {
-      it("should add only the given part of the array") {
-        val kernelOutputStream = new KernelOutputStream(
-          mockActorLoader, skeletonBuilder, mockScheduledTaskManager
-        )
-
-        kernelOutputStream.write("xhello, worldx".getBytes, 1, 12)
-        kernelOutputStream.flush()
-
-        val message = kernelOutputRelayProbe
-          .receiveOne(MaxAkkaTestTimeout).asInstanceOf[KernelMessage]
-        Json.parse(message.contentString).as[StreamContent].text should be ("hello, world")
-      }
-
-      it("should never let a concurrent flush split a block written at once") {
+      it("should add each block whole, even while another thread flushes") {
         val kernelOutputStream = new KernelOutputStream(
           mockActorLoader, skeletonBuilder, mockScheduledTaskManager
         )
@@ -189,7 +176,9 @@ class KernelOuputStreamSpec
         val flusher = Future {
           while (writing) kernelOutputStream.flush()
         }
-        (1 to lines).foreach(_ => kernelOutputStream.write(line.getBytes))
+        // Each block is the middle of a larger array, as PrintStream writes it
+        val padded = s"x${line}x".getBytes
+        (1 to lines).foreach(_ => kernelOutputStream.write(padded, 1, line.length))
         writing = false
         Await.result(flusher, MaxAkkaTestTimeout)
         kernelOutputStream.flush()

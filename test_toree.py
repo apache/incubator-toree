@@ -180,11 +180,7 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
     def test_runs_the_requested_spark_and_scala(self):
         '''Asserts the image runs the Spark and Scala versions make system-test was
         asked for, and that the installed Toree was built for them'''
-        expected = {name: os.environ.get(f'EXPECTED_{name}')
-                    for name in ('SPARK_VERSION', 'SCALA_VERSION')}
-        missing = [name for name, value in expected.items() if not value]
-        self.assertEqual(missing, [], 'make system-test sets EXPECTED_SPARK_VERSION and EXPECTED_SCALA_VERSION')
-
+        # make system-test sets EXPECTED_SPARK_VERSION and EXPECTED_SCALA_VERSION
         self.flush_channels()
         # The first two come from the Spark distribution in the image, the last
         # two from the Toree build that is installed.
@@ -196,9 +192,9 @@ class ToreeScalaKernelTests(jupyter_kernel_test.KernelTests):
         results = [m for m in output_msgs if m['msg_type'] == 'execute_result']
         spark, scala, built_spark, built_scala = \
             results[-1]['content']['data']['text/plain'].split()
-        self.assertEqual(spark, expected['SPARK_VERSION'])
-        self.assertTrue(scala.startswith(expected['SCALA_VERSION'] + '.'), scala)
-        self.assertEqual(built_spark, expected['SPARK_VERSION'])
+        self.assertEqual(spark, os.environ['EXPECTED_SPARK_VERSION'])
+        self.assertTrue(scala.startswith(os.environ['EXPECTED_SCALA_VERSION'] + '.'), scala)
+        self.assertEqual(built_spark, spark)
         # The interpreter runs on the distribution's Scala compiler, so the
         # Toree build must use exactly the same Scala release.
         self.assertEqual(built_scala, scala)

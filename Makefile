@@ -30,22 +30,12 @@ IS_SNAPSHOT?=true
 SNAPSHOT:=-SNAPSHOT
 endif
 
-APACHE_SPARK_VERSION?=3.5.10
-# An empty APACHE_SPARK_VERSION, as a wrapper script may export, counts as unset,
-# as it does in build.sbt and etc/tools/release-build.sh.
-ifeq ($(strip $(APACHE_SPARK_VERSION)),)
-override APACHE_SPARK_VERSION:=3.5.10
-endif
+# An empty APACHE_SPARK_VERSION or SCALA_VERSION, as a wrapper script may export,
+# counts as unset, as it does in build.sbt and etc/tools/release-build.sh.
+override APACHE_SPARK_VERSION:=$(or $(strip $(APACHE_SPARK_VERSION)),3.5.10)
 # Scala binary version. Spark 3.5 ships 2.12 (default) and 2.13; Spark 4 ships
 # 2.13 only. The exact Scala release follows from the Spark version in build.sbt.
-# An empty SCALA_VERSION, as a wrapper script may export, counts as unset.
-ifeq ($(strip $(SCALA_VERSION)),)
-ifeq ($(firstword $(subst ., ,$(APACHE_SPARK_VERSION))),3)
-override SCALA_VERSION:=2.12
-else
-override SCALA_VERSION:=2.13
-endif
-endif
+override SCALA_VERSION:=$(or $(strip $(SCALA_VERSION)),$(if $(filter 3.%,$(APACHE_SPARK_VERSION)),2.12,2.13))
 # JDK version installed in the system-test image
 JAVA_VERSION?=17
 IMAGE?=jupyter/all-spark-notebook:latest

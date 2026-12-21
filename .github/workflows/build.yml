@@ -35,22 +35,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        spark: [ '3.5.10', '4.3.0' ]
-        java: [ '8', '11', '17', '21' ]
-        scala: [ '2.12', '2.13' ]
         # Spark 3.5 runs on Java 8, 11 and 17 with Scala 2.12 or 2.13.
-        # Spark 4 needs Java 17 or newer and ships Scala 2.13 only.
-        exclude:
-          - spark: '3.5.10'
-            java: '21'
-          - spark: '4.3.0'
-            java: '8'
-          - spark: '4.3.0'
-            java: '11'
-          - spark: '4.3.0'
-            scala: '2.12'
-        # Each earlier Spark 4 line ships its own Scala release, library
-        # versions and JVM options, so build and test it once on Java 17.
+        spark: [ '3.5.10' ]
+        java: [ '8', '11', '17' ]
+        scala: [ '2.12', '2.13' ]
+        # Spark 4 needs Java 17 or newer and ships Scala 2.13 only. Each Spark 4
+        # line ships its own Scala release and library versions, so build and
+        # test each one on Java 17, and the newest on Java 21 too.
         include:
           - spark: '4.0.5'
             java: '17'
@@ -60,6 +51,12 @@ jobs:
             scala: '2.13'
           - spark: '4.2.1'
             java: '17'
+            scala: '2.13'
+          - spark: '4.3.0'
+            java: '17'
+            scala: '2.13'
+          - spark: '4.3.0'
+            java: '21'
             scala: '2.13'
     env:
       # define Java options for both official sbt and sbt-extras
